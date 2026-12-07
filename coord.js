@@ -263,6 +263,7 @@ export function MeetEditPage({ boot, meetId, reload, notify }) {
           <fieldset class="field" style="border:0;padding:0;margin:0"><legend class="lbl" style="margin-bottom:6px">Disciplines</legend>
             <div class="pills">${ML.DISCIPLINES.map((d) => html`<label class="pill"><input type="checkbox" checked=${m.disciplines.includes(d)}
               onChange=${() => set({ disciplines: m.disciplines.includes(d) ? m.disciplines.filter((x) => x !== d) : [...m.disciplines, d] })} />${d}</label>`)}</div></fieldset>
+          ${['WAG', 'MAG'].filter((d) => m.disciplines.includes(d)).map((d) => html`<${MeetLevels} d=${d} m=${m} set=${set} />`)}
           <div class="field"><label for=${ids.i}>Intro text at the top of the form</label>
             <textarea id=${ids.i} rows="4" onInput=${(e) => set({ intro: e.target.value })}>${m.intro}</textarea></div>
           <p class="small muted">Date, location, deadline, the points rules and who to contact are shown on the form automatically. Signups close by themselves after the deadline (or the late deadline).</p>
@@ -291,6 +292,32 @@ export function MeetEditPage({ boot, meetId, reload, notify }) {
       </aside>
     </div>
   </main>`;
+}
+
+// Which of the season's levels this meet offers. No list saved = all of them (and new
+// season levels show up automatically).
+function MeetLevels({ d, m, set }) {
+  const all = ML.levelsFor(d);
+  const saved = (m.levels || {})[d] || [];
+  const extra = saved.filter((l) => !all.includes(l)); // levels since dropped from the season list
+  const opts = [...all, ...extra];
+  const on = saved.length ? saved : all;
+  const setOn = (next) => {
+    const levels = { ...(m.levels || {}) };
+    if (!next.length) return;
+    if (all.every((l) => next.includes(l)) && next.length === all.length) delete levels[d];
+    else levels[d] = opts.filter((l) => next.includes(l));
+    set({ levels });
+  };
+  return html`<fieldset class="field" style="border:0;padding:0;margin:0">
+    <legend class="lbl" style="margin-bottom:6px">${d} levels offered at this meet</legend>
+    <div class="pills">${opts.map((l) => html`<label class="pill"><input type="checkbox" checked=${on.includes(l)}
+      onChange=${() => setOn(on.includes(l) ? on.filter((x) => x !== l) : [...on, l])} />${l}</label>`)}</div>
+    <div class="row small muted" style="margin-top:6px">
+      <span>${saved.length ? on.length + ' of ' + all.length + ' levels' : 'All levels'} on the form.</span>
+      ${saved.length ? html`<button type="button" class="btn ghost sm" onClick=${() => setOn(all)}>Offer all</button>` : null}
+    </div>
+  </fieldset>`;
 }
 
 const TYPE_LABEL = { text: 'Short answer', longtext: 'Long answer', date: 'Date', choice: 'Pick one', multi: 'Pick any', compete: 'Levels & events', priority: 'Event priority grid' };

@@ -21,9 +21,12 @@ var ML = (function () {
   // are kept in settings.levels and used in place of the defaults above.
   var levelOverride = {};
   function setLevels(l) { levelOverride = l || {}; }
-  function levelsFor(d) {
+  // With a meet: only the levels that meet offers (meet.levels[d]); none chosen means all of them.
+  function levelsFor(d, meet) {
     var l = levelOverride[d];
-    return (l && l.length) ? l : LEVELS[d];
+    var all = (l && l.length) ? l : LEVELS[d];
+    var only = meet && meet.levels && meet.levels[d];
+    return (only && only.length) ? only : all;
   }
   var TT_EVENTS = ['Double Mini', 'Trampoline', 'Power Tumbling', 'Synchronized Trampoline'];
   var TT_LEVELS = ['Not competing', 'New Flyer', 'Intermediate Flyer', 'High Flyer'];
@@ -420,7 +423,7 @@ var ML = (function () {
         var prev = meetById(m.id);
         var next = {};
         Object.keys(prev).forEach(function (k) { next[k] = prev[k]; });
-        ['name', 'type', 'start', 'end', 'time', 'location', 'disciplines', 'status', 'deadline', 'lateDeadline', 'intro', 'questions'].forEach(function (k) {
+        ['name', 'type', 'start', 'end', 'time', 'location', 'disciplines', 'status', 'deadline', 'lateDeadline', 'intro', 'questions', 'levels'].forEach(function (k) {
           if (m[k] !== undefined) next[k] = m[k];
         });
         next.updatedAt = nowIso();

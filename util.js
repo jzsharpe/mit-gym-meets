@@ -116,7 +116,7 @@ function CompeteField({ meet, value, onChange, label, help, err }) {
           <h3>${d}</h3>
           <select aria-label=${d + ' level'} style="width:220px" value=${dv.level} onChange=${(e) => setD({ level: e.target.value })}>
             <option value="">Choose your level…</option>
-            ${[...ML.levelsFor(d), ...(dv.level && !ML.levelsFor(d).includes(dv.level) ? [dv.level] : [])].map((l) => html`<option value=${l}>${l}</option>`)}
+            ${[...ML.levelsFor(d, meet), ...(dv.level && !ML.levelsFor(d, meet).includes(dv.level) ? [dv.level] : [])].map((l) => html`<option value=${l}>${l}</option>`)}
           </select>
         </div>
         <div class="pills" role="group" aria-label=${d + ' events'}>
