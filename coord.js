@@ -5,6 +5,10 @@ import { call } from './api.js';
 import { fmtDate, fmtRange, daysLabel, typeName, typeShort, useId } from './util.js';
 
 const STATUS = [['none', 'No signup'], ['draft', 'Not open yet'], ['open', 'Open'], ['closed', 'Closed']];
+// Checklist task status: todo → doing (in progress) → done → skip
+const isDone = (t) => t.status === 'done' || t.status === 'skip';
+const STATUS_LABEL = { todo: 'To do', doing: 'In progress', done: 'Done', skip: 'Skipped' };
+
 const statusChip = (m, today) => {
   const st = ML.signupState(m, today);
   return { none: ['wait', 'No signup'], soon: ['wait', 'Not open yet'], open: ['ok', 'Open'], late: ['ok', 'Late signups'], closed: ['wait', 'Closed'] }[st];
@@ -24,7 +28,7 @@ export function SeasonPage({ boot, reload, notify }) {
 
   const prog = (id) => {
     const list = tasks.filter((t) => t.meetId === id);
-    return [list.filter((t) => t.status !== 'todo').length, list.length];
+    return [list.filter((t) => isDone(t)).length, list.length];
   };
   const remove = async (m) => {
     const n = boot.counts[m.id] || 0;
@@ -319,10 +323,10 @@ export function ChecklistPage({ boot, me, meetId, notify }) {
   };
 
   const dueOf = (t) => ML.taskDue(t, meet);
-  const order = { todo: 'done', done: 'skip', skip: 'todo' };
+  const order = { todo: 'doing', doing: 'done', done: 'skip', skip: 'todo' };
   const sorted = tasks.slice().sort((a, b) => (dueOf(a) || '9999').localeCompare(dueOf(b) || '9999') || (a.sort || 0) - (b.sort || 0));
-  const shown = sorted.filter((t) => view === 'all' || (view === 'open' && t.status === 'todo') || (view === 'mine' && (t.owner === myName || t.owner === 'Meet coords')));
-  const done = tasks.filter((t) => t.status !== 'todo').length;
+  const shown = sorted.filter((t) => view === 'all' || (view === 'open' && !isDone(t)) || (view === 'mine' && (t.owner === myName || t.owner === 'Meet coords')));
+  const done = tasks.filter(isDone).length;
   const dayOpts = (cur) => [...new Set([...DAY_CHOICES, Number(cur)])].sort((a, b) => b - a);
 
   return html`<main>
@@ -345,12 +349,13 @@ export function ChecklistPage({ boot, me, meetId, notify }) {
     <section class="card flush">
       ${shown.map((t) => {
         const due = dueOf(t);
-        const late = t.status === 'todo' && due && due <= boot.today;
+        const late = !isDone(t) && due && due <= boot.today;
         return html`<div class="task" key=${t.id}>
           <button type="button" class=${'box ' + t.status} onClick=${() => upd(t.id, { status: order[t.status] || 'todo' })}
-            aria-label=${t.title + ': ' + ({ todo: 'to do', done: 'done', skip: 'skipped' }[t.status]) + '. Click to change.'}>${t.status === 'done' ? '✓' : t.status === 'skip' ? '–' : ''}</button>
+            title=${(STATUS_LABEL[t.status] || 'To do') + ' (click to change)'} aria-label=${t.title + ': ' + (STATUS_LABEL[t.status] || 'To do').toLowerCase() + '. Click to change.'}>${{ done: '✓', skip: '–', doing: '•••' }[t.status] || ''}</button>
           <div class="t">
-            <input class=${'title' + (t.status !== 'todo' ? ' done' : '')} aria-label="Task" value=${t.title}
+            ${t.status === 'doing' ? html`<span class="doing-tag">In progress</span>` : null}
+            <input class=${'title' + (isDone(t) ? ' done' : '')} aria-label="Task" value=${t.title}
               onInput=${(e) => upd(t.id, { title: e.target.value }, false)} onChange=${(e) => upd(t.id, { title: e.target.value })} />
             <input class="nt" aria-label="Note" placeholder="Add a note or link…" value=${t.note || ''}
               onInput=${(e) => upd(t.id, { note: e.target.value }, false)} onChange=${(e) => upd(t.id, { note: e.target.value })} />
@@ -380,7 +385,7 @@ export function ChecklistPage({ boot, me, meetId, notify }) {
       </form>
     </section>
     <div class="row small muted">
-      <span>Click the box to cycle: to do → done → skipped.</span>
+      <span>Click the box to cycle: to do → in progress → done → skipped.</span>
       ${season ? null : html`<button type="button" class="btn ghost sm" onClick=${saveTemplate}>Make this the default ${typeName(meet.type)} checklist</button>`}
     </div>
   </main>`;
