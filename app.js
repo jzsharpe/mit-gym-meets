@@ -27,7 +27,7 @@ function App() {
   const route = useHash();
 
   const reload = async () => {
-    try { setBoot(await call('bootstrap')); setError(''); }
+    try { const b = await call('bootstrap'); ML.setLevels(b.settings && b.settings.levels); setBoot(b); setError(''); }
     catch (e) {
       if (e instanceof AuthError) { setUser(null); setBoot(null); }
       else setError(e.message);

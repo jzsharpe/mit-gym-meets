@@ -77,6 +77,7 @@ export function SeasonPage({ boot, reload, notify }) {
           <div class="small muted">${sd} of ${st} done</div>
           <a class="btn ghost" href="#/coord/season-tasks">Open season checklist</a>
         </section>
+        <${LevelsCard} boot=${boot} reload=${reload} notify=${notify} />
         <${TextsCard} boot=${boot} reload=${reload} notify=${notify} />
       </div>
     </div>
@@ -150,6 +151,35 @@ function RolesCard({ boot, reload, notify }) {
       <button type="button" class="btn ghost sm" style="align-self:flex-start" onClick=${() => add(key)}>+ Add person</button>
     </div>`)}
     ${dirty ? html`<button type="button" class="btn primary" onClick=${save}>Save roles</button>` : null}
+  </section>`;
+}
+
+function LevelsCard({ boot, reload, notify }) {
+  const discs = ['WAG', 'MAG'];
+  const start = () => Object.fromEntries(discs.map((d) => [d, ML.levelsFor(d).join('\n')]));
+  const [s, setS] = useState(start);
+  const [dirty, setDirty] = useState(false);
+  const ids = { WAG: useId('lv'), MAG: useId('lv') };
+  const save = async () => {
+    const levels = Object.fromEntries(discs.map((d) => [d, s[d].split('\n').map((x) => x.trim()).filter(Boolean)]));
+    if (discs.some((d) => !levels[d].length)) { notify('Each list needs at least one level.'); return; }
+    try { await call('saveSettings', { settings: { levels } }); await reload(); setDirty(false); notify('Levels saved.'); }
+    catch (e) { notify(e.message); }
+  };
+  const reset = () => {
+    if (!confirm('Put the WAG and MAG level lists back to the defaults?')) return;
+    setS(Object.fromEntries(discs.map((d) => [d, ML.LEVELS[d].join('\n')]))); setDirty(true);
+  };
+  return html`<section class="card">
+    <h2>Levels</h2>
+    <p class="small muted">What athletes pick from on every signup form. One level per line, in order.</p>
+    ${discs.map((d) => html`<div class="field"><label for=${ids[d]}>${d}</label>
+      <textarea id=${ids[d]} rows=${Math.max(4, s[d].split('\n').length + 1)} autocomplete="off" data-1p-ignore
+        onInput=${(e) => { setS({ ...s, [d]: e.target.value }); setDirty(true); }}>${s[d]}</textarea></div>`)}
+    <div class="row">
+      ${dirty ? html`<button type="button" class="btn primary" onClick=${save}>Save levels</button>` : null}
+      <button type="button" class="btn ghost sm" onClick=${reset}>Use defaults</button>
+    </div>
   </section>`;
 }
 

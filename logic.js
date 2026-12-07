@@ -14,9 +14,17 @@ var ML = (function () {
     MAG: ['Floor', 'Pommel', 'Rings', 'Vault', 'P-Bars', 'High Bar']
   };
   var LEVELS = {
-    WAG: ['Xcel Bronze', 'Xcel Silver', 'Xcel Gold', 'Xcel Platinum', 'Xcel Diamond', 'Level 8', 'Level 9', 'Level 10', 'Open'],
+    WAG: ['Xcel Silver', 'Xcel Gold', 'Xcel Platinum', 'Xcel Diamond', 'Xcel Sapphire', 'UCG Infinity'],
     MAG: ['Developmental', 'Intermediate', 'Advanced']
   };
+  // Coordinators can change the WAG/MAG level lists (Coordinator → Season → Levels); those
+  // are kept in settings.levels and used in place of the defaults above.
+  var levelOverride = {};
+  function setLevels(l) { levelOverride = l || {}; }
+  function levelsFor(d) {
+    var l = levelOverride[d];
+    return (l && l.length) ? l : LEVELS[d];
+  }
   var TT_EVENTS = ['Double Mini', 'Trampoline', 'Power Tumbling', 'Synchronized Trampoline'];
   var TT_LEVELS = ['Not competing', 'New Flyer', 'Intermediate Flyer', 'High Flyer'];
   var PRIORITY = ['Really want to compete', "If there's a spot", "Won't compete"];
@@ -531,6 +539,6 @@ var ML = (function () {
     ROLE_LABELS: ROLE_LABELS, OWNER_GROUPS: OWNER_GROUPS, Q: Q, LIBRARY: LIBRARY, TEMPLATES: TEMPLATES, TEMPLATE_ORDER: TEMPLATE_ORDER,
     TABLES: ['meets', 'signups', 'tasks', 'roles', 'templates', 'settings'],
     api: api, seed: seed, isCoordinator: isCoordinator, signupState: signupState, isVisible: isVisible,
-    taskDue: taskDue, addDays: addDays, todayStr: todayStr, copy: copy, uid: uid, lc: lc
+    taskDue: taskDue, levelsFor: levelsFor, setLevels: setLevels, addDays: addDays, todayStr: todayStr, copy: copy, uid: uid, lc: lc
   };
 })();
