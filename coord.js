@@ -137,10 +137,15 @@ function RolesCard({ boot, reload, notify }) {
     <p class="small muted">Names fill the owner lists on checklists. Meet coordinators' emails get coordinator access to this site.</p>
     ${Object.entries(ML.ROLE_LABELS).map(([key, label]) => html`<div class="stack">
       <div class="small" style="font-weight:600">${label}</div>
-      ${roles.filter((r) => r.role === key).map((r) => html`<div class="row" style="gap:6px;flex-wrap:nowrap" key=${r.id || r._k}>
-        <input aria-label=${label + ' name'} placeholder="Name" value=${r.name} onInput=${(e) => upd(r.id || r._k, { name: e.target.value })} style="flex:1 1 40%;padding:8px 10px" />
-        <input aria-label=${label + ' email'} placeholder=${key === 'coord' ? 'Google email' : 'Email (optional)'} type="email" value=${r.email || ''} onInput=${(e) => upd(r.id || r._k, { email: e.target.value })} style="flex:1 1 60%;padding:8px 10px" />
-        <button type="button" class="btn danger sm" aria-label=${'Remove ' + (r.name || 'person')} onClick=${() => del(r)}>×</button>
+      ${roles.filter((r) => r.role === key).map((r) => html`<div class="role-person" key=${r.id || r._k}>
+        <div class="row" style="gap:6px;flex-wrap:nowrap">
+          <input aria-label=${label + ' name'} placeholder="Name" value=${r.name} autocomplete="off" data-1p-ignore
+            onInput=${(e) => upd(r.id || r._k, { name: e.target.value })} style="flex:1 1 auto;min-width:0;padding:8px 10px" />
+          <button type="button" class="btn danger sm" aria-label=${'Remove ' + (r.name || 'person')} onClick=${() => del(r)}>×</button>
+        </div>
+        <input aria-label=${label + ' email'} placeholder=${key === 'coord' ? 'Google email' : 'Email (optional)'} type="email" value=${r.email || ''}
+          autocomplete="off" data-1p-ignore data-lpignore="true"
+          onInput=${(e) => upd(r.id || r._k, { email: e.target.value })} style="width:100%;padding:8px 10px;font-size:13px" />
       </div>`)}
       <button type="button" class="btn ghost sm" style="align-self:flex-start" onClick=${() => add(key)}>+ Add person</button>
     </div>`)}
