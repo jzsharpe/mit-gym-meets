@@ -443,7 +443,16 @@ function rosterGroups(meet, signups) {
   const comp = qs.find((x) => x.type === 'compete');
   const prio = qs.find((x) => x.type === 'priority');
   const sess = qs.find((x) => x.type === 'multi' && x.id === 'sessions');
-  const person = (s, tags) => ({ name: s.name, mine: s.mine, tags });
+  // Alumni meet: split each box by the "Alum or student?" answer.
+  const alum = qs.find((x) => x.id === 'alum');
+  const ALUM_TITLE = { Student: 'Students', Alumni: 'Alumni' };
+  const split = (title, people) => {
+    if (!alum) return [{ title, people }];
+    const opts = [...(alum.options || []), ''];
+    return opts.map((o) => ({ title: o ? (ALUM_TITLE[o] || o) : 'Didn’t say', people: people.filter((p) => (p.alum || '') === o) }))
+      .filter((b) => b.people.length);
+  };
+  const person = (s, tags) => ({ name: s.name, mine: s.mine, tags, alum: alum ? s.answers[alum.id] : undefined });
   const byName = (a, b) => a.name.localeCompare(b.name);
   const out = [];
   const placed = new Set();
@@ -486,7 +495,7 @@ function rosterGroups(meet, signups) {
         if (!tags.length) return;
         placed.add(s.id); people.push(person(s, tags));
       });
-      if (people.length) out.push({ key: d, disc: d, title: '', count: people.length, boxes: [{ title: 'Competing', people: people.sort(byName) }] });
+      if (people.length) out.push({ key: d, disc: d, title: '', count: people.length, boxes: split('Competing', people.sort(byName)) });
     });
   }
   if (sess && !comp && !prio) {
@@ -498,7 +507,7 @@ function rosterGroups(meet, signups) {
   const rest = signups.filter((s) => !placed.has(s.id));
   if (rest.length) {
     out.push({ key: 'none', title: comp || prio ? 'Not competing' : 'Signed up', count: rest.length,
-      boxes: [{ title: comp || prio ? 'Volunteering or not competing' : 'Everyone', people: rest.map((s) => person(s, [])).sort(byName) }] });
+      boxes: split(comp || prio ? 'Volunteering or not competing' : 'Everyone', rest.map((s) => person(s, [])).sort(byName)) });
   }
   return out;
 }
