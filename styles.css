@@ -107,7 +107,7 @@ table { width: 100%; border-collapse: collapse; }
 th { font-size: 12px; font-weight: 600; color: var(--muted); text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); white-space: nowrap; }
 td { font-size: 14px; padding: 11px 12px; border-bottom: 1px solid var(--line-2); vertical-align: top; }
 tr.me td { background: var(--green-bg); }
-.ev { display: inline-block; min-width: 22px; text-align: center; font-size: 12px; font-weight: 600; border-radius: 6px; padding: 2px 5px; margin: 0 2px 2px 0; background: var(--red-bg); color: var(--red-dk); }
+.ev { display: inline-block; min-width: 22px; text-align: center; font-size: 12px; font-weight: 600; border-radius: 6px; padding: 2px 5px; margin: 0 2px 2px 0; background: #cfe9d9; color: #155c34; }
 .ev.maybe { background: #fff1dd; color: #7a4a00; }
 
 /* aside / dark info */
