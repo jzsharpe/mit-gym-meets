@@ -61,7 +61,7 @@ let idn = 0;
 export function useId(prefix = 'f') { const [id] = useState(() => prefix + (++idn)); return id; }
 
 // ---------- One question in a signup form ----------
-export function QuestionField({ q, meet, value, onChange, error }) {
+export function QuestionField({ q, meet, value, onChange, error, answers }) {
   const id = useId('q');
   const label = html`${q.label}${q.required ? html` <span class="req" aria-hidden="true">*</span>` : ''}`;
   const help = q.help ? html`<div class="help" id=${id + 'h'}>${q.help}</div>` : null;
@@ -91,8 +91,34 @@ export function QuestionField({ q, meet, value, onChange, error }) {
       </div>${priv}${err}</fieldset>`;
   }
   if (q.type === 'compete') return html`<${CompeteField} q=${q} meet=${meet} value=${value} onChange=${onChange} label=${label} help=${help} err=${err} />`;
+  if (q.type === 'category') return html`<${CategoryField} meet=${meet} answers=${answers} value=${value} onChange=${onChange} label=${label} help=${help} priv=${priv} err=${err} />`;
   if (q.type === 'priority') return html`<${PriorityField} q=${q} meet=${meet} value=${value} onChange=${onChange} label=${label} help=${help} err=${err} />`;
   return null;
+}
+
+// Disciplines someone is competing: from their "What are you competing?" answer if the form has
+// one, otherwise all of the meet's disciplines.
+export function competingDisciplines(meet, answers) {
+  const c = (meet.questions || []).find((q) => q.type === 'compete');
+  if (c) return ((answers || {})[c.id] || {}).disciplines || [];
+  return meet.disciplines || [];
+}
+
+// Men+ / Women+ for each discipline (UCG, for gender Other).
+function CategoryField({ meet, answers, value, onChange, label, help, priv, err }) {
+  const v = value || {};
+  const discs = competingDisciplines(meet, answers);
+  return html`<div class="field">
+    <div class="lbl">${label}</div>${help}
+    ${discs.length ? discs.map((d) => html`<div class="row" style="gap:12px;margin-top:6px">
+      <strong style="width:48px">${d}</strong>
+      <div class="pills" role="radiogroup" aria-label=${d + ' category'}>
+        ${ML.UCG_CATEGORIES.map((c) => html`<label class="pill"><input type="radio" name=${'cat-' + d} checked=${v[d] === c}
+          onChange=${() => onChange({ ...v, [d]: c })} />${c}</label>`)}
+      </div></div>`)
+      : html`<div class="help">Pick your disciplines above first.</div>`}
+    ${priv}${err}
+  </div>`;
 }
 
 function CompeteField({ meet, value, onChange, label, help, err }) {
@@ -174,6 +200,11 @@ export function validate(meet, answers) {
         if (!dv.level) { errs[q.id] = 'Choose your ' + d + ' level.'; return; }
         if (!dv.events || !dv.events.length) { errs[q.id] = 'Pick at least one ' + d + ' event.'; return; }
       }
+    } else if (q.type === 'category') {
+      const discs = competingDisciplines(meet, answers);
+      if (!discs.length) { errs[q.id] = 'Pick your disciplines first.'; return; }
+      const miss = discs.find((d) => !(v && ML.UCG_CATEGORIES.includes(v[d])));
+      if (miss) errs[q.id] = 'Choose Men+ or Women+ for ' + miss + '.';
     } else if (q.type === 'priority') {
       const discs = (meet.disciplines || []).filter((d) => ML.EVENTS[d]);
       for (const d of discs) for (const e of ML.EVENTS[d]) if (!(v && v[d] && v[d][e])) { errs[q.id] = 'Answer every row (use “Not competing” for a discipline you’re skipping).'; return; }
@@ -195,6 +226,7 @@ export function answerText(q, v) {
       return d + ' ' + (dv.level || '') + ': ' + (dv.events || []).join(', ');
     }).join(' | ');
   }
+  if (q.type === 'category') return Object.entries(v).map(([d, c]) => d + ': ' + c).join(' | ');
   if (q.type === 'priority') {
     return Object.entries(v).map(([d, evs]) => d + ': ' + Object.entries(evs).filter(([, p]) => p !== ML.PRIORITY[2]).map(([e, p]) => e + (p === ML.PRIORITY[1] ? ' (if spot)' : '')).join(', ')).join(' | ');
   }

@@ -30,6 +30,7 @@ var ML = (function () {
   }
   var TT_EVENTS = ['Double Mini', 'Trampoline', 'Power Tumbling', 'Synchronized Trampoline'];
   var TT_LEVELS = ['Not competing', 'New Flyer', 'Intermediate Flyer', 'High Flyer'];
+  var UCG_CATEGORIES = ['Men+', 'Women+'];
   var PRIORITY = ['Really want to compete', "If there's a spot", "Won't compete"];
 
   var ROLE_LABELS = { coord: 'Meet coordinators', treas: 'Treasurers', social: 'Social chair', exec: 'Exec' };
@@ -73,6 +74,9 @@ var ML = (function () {
     studentStatus: { id: 'studentStatus', type: 'choice', label: 'Student status', required: true, options: ['Student', 'Non-student (alumni / staff)'],
       help: 'Grad students can choose either.' },
     genderUcg: { id: 'genderUcg', type: 'choice', label: 'Gender for UCG', required: true, options: ['Female', 'Male', 'Other'], private: true },
+    ucgCategory: { id: 'ucgCategory', type: 'category', label: 'Which UCG category for each discipline?', required: true, private: true,
+      help: 'Since you picked Other, tell us whether to register you as Men+ or Women+ in each discipline you compete.',
+      showIf: { q: 'genderUcg', in: ['Other'] } },
     comments: { id: 'comments', type: 'longtext', label: 'Comments or questions', private: true,
       help: 'Anything we should know about this meet?' }
   };
@@ -81,7 +85,7 @@ var ML = (function () {
 
   // Questions a coordinator can add from the form builder's library.
   var LIBRARY = ['compete', 'drive', 'attending', 'alum', 'gradYear', 'dinner', 'priority', 'participation', 'sessions', 'unavail',
-    'volunteer', 'volunteerJobs', 'legalName', 'dob', 'phone', 'genderFlight', 'ucgName', 'studentStatus', 'genderUcg', 'comments'];
+    'volunteer', 'volunteerJobs', 'legalName', 'dob', 'phone', 'genderFlight', 'ucgName', 'studentStatus', 'genderUcg', 'ucgCategory', 'comments'];
 
   // ---------- Templates: default questions + default checklist ----------
   // Task: [title, days before the meet, owner, note]
@@ -142,7 +146,7 @@ var ML = (function () {
         ['Print scorecards, lineups, judge cheat sheets', 2, 'Meet coords', '']
       ] },
     nationals: { name: 'Nationals', signup: true,
-      questions: ['legalName', 'dob', 'phone', 'genderFlight', 'ucgName', 'studentStatus', 'genderUcg', 'compete', 'comments'],
+      questions: ['legalName', 'dob', 'phone', 'genderFlight', 'ucgName', 'studentStatus', 'genderUcg', 'compete', 'ucgCategory', 'comments'],
       tasks: [
         ['Open signups and schedule reminder bumps', 95, 'Meet coords', ''],
         ['Talk to coaches about Nationals', 92, 'Meet coords', ''],
@@ -538,7 +542,7 @@ var ML = (function () {
   }
 
   return {
-    DISCIPLINES: DISCIPLINES, EVENTS: EVENTS, LEVELS: LEVELS, TT_EVENTS: TT_EVENTS, TT_LEVELS: TT_LEVELS, PRIORITY: PRIORITY,
+    DISCIPLINES: DISCIPLINES, EVENTS: EVENTS, LEVELS: LEVELS, TT_EVENTS: TT_EVENTS, TT_LEVELS: TT_LEVELS, PRIORITY: PRIORITY, UCG_CATEGORIES: UCG_CATEGORIES,
     ROLE_LABELS: ROLE_LABELS, OWNER_GROUPS: OWNER_GROUPS, Q: Q, LIBRARY: LIBRARY, TEMPLATES: TEMPLATES, TEMPLATE_ORDER: TEMPLATE_ORDER,
     TABLES: ['meets', 'signups', 'tasks', 'roles', 'templates', 'settings'],
     api: api, seed: seed, isCoordinator: isCoordinator, signupState: signupState, isVisible: isVisible,

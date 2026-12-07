@@ -320,7 +320,7 @@ function MeetLevels({ d, m, set }) {
   </fieldset>`;
 }
 
-const TYPE_LABEL = { text: 'Short answer', longtext: 'Long answer', date: 'Date', choice: 'Pick one', multi: 'Pick any', compete: 'Levels & events', priority: 'Event priority grid' };
+const TYPE_LABEL = { text: 'Short answer', longtext: 'Long answer', date: 'Date', choice: 'Pick one', multi: 'Pick any', compete: 'Levels & events', priority: 'Event priority grid', category: 'Men+ / Women+ per discipline' };
 
 function QEditor({ q, i, last, all, onChange, onMove, onRemove }) {
   const lid = useId('qe'), oid = useId('qo'), hid = useId('qh');

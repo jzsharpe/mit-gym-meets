@@ -2,7 +2,7 @@
 /* global ML */
 import { html, render, useState, useEffect, useRef } from './vendor/preact-htm.js';
 import { call, currentUser, demoSignIn, signOut, renderGoogleButton, resetDemo, DEMO, AuthError, authReady } from './api.js';
-import { fmtDate, fmtRange, dateBlock, stateText, typeShort, Toast, QuestionField, validate, answerText, downloadCsv, useId } from './util.js';
+import { fmtDate, fmtRange, dateBlock, stateText, typeShort, Toast, QuestionField, validate, answerText, competingDisciplines, downloadCsv, useId } from './util.js';
 import { SeasonPage, MeetEditPage, ChecklistPage } from './coord.js';
 
 const CFG = window.MEET_CONFIG || {};
@@ -231,13 +231,19 @@ function SignupPage({ boot, me, meetId, entryId, reload, notify }) {
     setErrs(v);
     if (Object.keys(v).length) { setFail('A few answers are missing — see the highlighted questions.'); return; }
     setBusy(true); setFail('');
+    // Keep Men+/Women+ only for the disciplines they're actually competing.
+    const discs = competingDisciplines(meet, answers);
+    const out = { ...answers };
+    (meet.questions || []).filter((q) => q.type === 'category' && out[q.id]).forEach((q) => {
+      out[q.id] = Object.fromEntries(Object.entries(out[q.id]).filter(([d]) => discs.includes(d)));
+    });
     try {
       if (other) {
-        await call('coordSaveSignup', { meetId, id: adding ? undefined : entryId, name, email, answers });
+        await call('coordSaveSignup', { meetId, id: adding ? undefined : entryId, name, email, answers: out });
         await reload();
         notify(adding ? name.trim() + ' is signed up.' : name.trim() + '’s entry is updated.');
       } else {
-        await call('saveSignup', { meetId, name, answers });
+        await call('saveSignup', { meetId, name, answers: out });
         await reload();
         notify(existing ? 'Your entry is updated.' : 'You’re signed up!');
       }
@@ -287,7 +293,7 @@ function SignupPage({ boot, me, meetId, entryId, reload, notify }) {
               <div class="help">The one they sign in with, so they can see and edit this entry later.</div>
               ${errs._email ? html`<div class="err">${errs._email}</div>` : null}
             </div>` : null}
-            ${visible.map((q) => html`<${QuestionField} key=${q.id} q=${q} meet=${meet} value=${answers[q.id]} error=${errs[q.id]}
+            ${visible.map((q) => html`<${QuestionField} key=${q.id} q=${q} meet=${meet} answers=${answers} value=${answers[q.id]} error=${errs[q.id]}
               onChange=${(v) => setAnswers({ ...answers, [q.id]: v })} />`)}
           </section>
           ${fail ? html`<div class="note bad" role="alert">${fail}</div>` : null}
