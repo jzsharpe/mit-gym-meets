@@ -99,16 +99,18 @@ function sheetDb() {
     var head = values.shift() || SHEETS[name];
     cache[name] = values.filter(function (r) { return r[0] !== ''; }).map(function (r) {
       var o = {};
-      head.forEach(function (h, i) { o[h] = decode(r[i]); });
+      head.forEach(function (h, i) { o[h] = decode(r[i], h); });
       return o;
     });
     return cache[name];
   }
-  function decode(v) {
+  // Cells are stored as plain text, so true/false and numbers come back as text: turn them back.
+  var BOOL_COLS = { archived: 1, late: 1 }, NUM_COLS = { daysBefore: 1, sort: 1 };
+  function decode(v, col) {
     if (v instanceof Date) return Utilities.formatDate(v, Session.getScriptTimeZone(), 'yyyy-MM-dd');
     if (typeof v === 'string' && /^[\[{]/.test(v)) { try { return JSON.parse(v); } catch (e) { return v; } }
-    if (v === 'TRUE' || v === true) return true;
-    if (v === 'FALSE' || v === false) return false;
+    if (BOOL_COLS[col]) return v === true || String(v).toLowerCase() === 'true';
+    if (NUM_COLS[col]) return v === '' || v === null ? '' : Number(v);
     return v;
   }
   function encode(v) {
