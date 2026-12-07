@@ -21,6 +21,7 @@ var SHEETS = {
 // ---------- Run once from the editor: creates the tabs and fills in this season ----------
 function setup() {
   var db = sheetDb();
+  Object.keys(SHEETS).forEach(function (name) { db.all(name); }); // creates any missing tab
   var seeded = ML.seed(db);
   db.flush();
   Logger.log(seeded ? 'Created the tabs and added the 2026–27 season.' : 'Tabs already have meets — nothing added.');
