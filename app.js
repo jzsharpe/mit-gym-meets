@@ -1,7 +1,7 @@
 // App shell, sign-in and the team screens (meet list, signup form, who's going).
 /* global ML */
 import { html, render, useState, useEffect, useRef } from './vendor/preact-htm.js';
-import { call, currentUser, demoSignIn, signOut, renderGoogleButton, resetDemo, DEMO, AuthError } from './api.js';
+import { call, currentUser, demoSignIn, signOut, renderGoogleButton, resetDemo, DEMO, AuthError, authReady } from './api.js';
 import { fmtDate, fmtRange, dateBlock, stateText, typeShort, Toast, QuestionField, validate, answerText, downloadCsv, useId } from './util.js';
 import { SeasonPage, MeetEditPage, ChecklistPage } from './coord.js';
 
@@ -354,4 +354,6 @@ function RosterPage({ boot, me, meetId }) {
   </main>`;
 }
 
-render(html`<${App} />`, document.getElementById('app'));
+authReady
+  .then(() => render(html`<${App} />`, document.getElementById('app')))
+  .catch((e) => { document.getElementById('app').innerHTML = '<main><div class="note bad">The site couldn’t start. Check your internet connection and reload.</div></main>'; console.error(e); });

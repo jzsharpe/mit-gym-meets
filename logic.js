@@ -1,11 +1,9 @@
 /*
- * Shared meet logic: questions, templates, seed data and every read/write rule
- * (who can see and edit what).
+ * Shared meet logic: questions, templates, seed data and the read/write handlers.
  *
- * This one file runs in two places:
- *   - in the browser, for demo mode (data kept in this browser only), and
- *   - in Google Apps Script, pasted in as "Logic.gs", where it guards the real Google Sheet.
- * Keep it plain JavaScript: no import/export, no browser-only or Apps-Script-only APIs.
+ * Demo mode runs every handler here against browser storage. With Firebase, api.js uses the
+ * coordinator handlers here and does signups itself; firestore.rules is what actually enforces
+ * who can see and change what.
  */
 
 var ML = (function () {

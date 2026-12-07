@@ -28,7 +28,7 @@ export function SeasonPage({ boot, reload, notify }) {
   };
   const remove = async (m) => {
     const n = boot.counts[m.id] || 0;
-    if (!confirm('Remove ' + m.name + ' from the season?' + (n ? ' Its ' + n + ' signups stay in the Google Sheet (archived), but the team won’t see the meet anymore.' : ''))) return;
+    if (!confirm('Remove ' + m.name + ' from the season?' + (n ? ' Its ' + n + ' signups are kept (archived), but the team won’t see the meet anymore.' : ''))) return;
     await call('archiveMeet', { meetId: m.id });
     await reload();
     notify(m.name + ' removed.');

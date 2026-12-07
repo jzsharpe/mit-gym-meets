@@ -1,0 +1,57 @@
+rules_version = '2';
+
+// Security rules for the meet signup site. Paste into Firebase console → Firestore → Rules.
+// Replace you@gmail.com below with the Google email(s) that always have coordinator access.
+// Other coordinators are added from the site (Coordinator → This season's roles).
+service cloud.firestore {
+  match /databases/{db}/documents {
+
+    function signedIn() { return request.auth != null && request.auth.token.email_verified == true; }
+    function email() { return request.auth.token.email.lower(); }
+    function isAdmin() { return signedIn() && email() in ['you@gmail.com']; }
+    function isCoord() {
+      return isAdmin() || (signedIn()
+        && exists(/databases/$(db)/documents/config/private)
+        && email() in get(/databases/$(db)/documents/config/private).data.coordEmails);
+    }
+    // A meet takes signups while it's open and before its (late) deadline has passed.
+    function canSignUp(meetId) {
+      let m = get(/databases/$(db)/documents/meets/$(meetId)).data;
+      return m.signupOpen == true && request.time < m.closesAt;
+    }
+    function ownNew(id) {
+      return signedIn()
+        && request.resource.data.uid == request.auth.uid
+        && id == request.resource.data.meetId + '__' + request.auth.uid
+        && canSignUp(request.resource.data.meetId);
+    }
+    function ownOld() {
+      return signedIn() && resource.data.uid == request.auth.uid && canSignUp(resource.data.meetId);
+    }
+
+    // Team-wide: meet list, coordinator names, team texts
+    match /meets/{id} { allow read: if signedIn(); allow write: if isCoord(); }
+    match /config/public { allow read: if signedIn(); allow write: if isCoord(); }
+
+    // Coordinators only: coordinator emails, checklists, template defaults
+    match /config/private { allow read, write: if isCoord(); }
+    match /tasks/{id} { allow read, write: if isCoord(); }
+    match /templates/{id} { allow read, write: if isCoord(); }
+
+    // Full signup (email, private answers): the person themselves and coordinators
+    match /signups/{id} {
+      // (resource == null: checking whether you've signed up yet, before you have)
+      allow read: if isCoord() || (signedIn() && (resource == null || resource.data.uid == request.auth.uid));
+      allow create, update: if isCoord() || (ownNew(id) && request.resource.data.email == email());
+      allow delete: if isCoord() || ownOld();
+    }
+
+    // "Who's going": name and non-private answers, readable by the whole team
+    match /roster/{id} {
+      allow read: if signedIn();
+      allow create, update: if isCoord() || (ownNew(id)
+        && request.resource.data.keys().hasOnly(['meetId', 'uid', 'name', 'answers', 'createdAt', 'updatedAt']));
+      allow delete: if isCoord() || ownOld();
+    }
+  }
+}
