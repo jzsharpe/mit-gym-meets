@@ -2,7 +2,7 @@
 /* global ML */
 import { html, render, useState, useEffect, useRef } from './vendor/preact-htm.js';
 import { call, currentUser, demoSignIn, signOut, renderGoogleButton, resetDemo, DEMO, AuthError, authReady } from './api.js';
-import { fmtDate, fmtRange, dateBlock, stateText, typeShort, Toast, QuestionField, validate, answerText, competingDisciplines, downloadCsv, useId } from './util.js';
+import { fmtDate, fmtRange, dateBlock, stateText, typeShort, Toast, QuestionField, validate, answerText, competingDisciplines, DiscTags, DiscTag, discKey, downloadCsv, useId } from './util.js';
 import { SeasonPage, MeetEditPage, ChecklistPage } from './coord.js';
 
 const CFG = window.MEET_CONFIG || {};
@@ -157,7 +157,7 @@ function MeetRow({ m, boot, me }) {
       <div class="row" style="gap:8px">
         <h2>${m.name}</h2>
         <span class=${'chip ' + m.type}>${typeShort(m.type)}</span>
-        ${(m.disciplines || []).length ? html`<span class="chip line">${m.disciplines.join(' · ')}</span>` : null}
+        <${DiscTags} list=${m.disciplines} />
       </div>
       <div class="muted small">${[m.location, m.time].filter(Boolean).join(' · ')}</div>
     </div>
@@ -183,7 +183,7 @@ function MeetInfo({ meet, boot }) {
     <dl>
       <dt>When</dt><dd>${fmtRange(meet.start, meet.end)}${meet.time ? ' · ' + meet.time : ''}</dd>
       <dt>Where</dt><dd>${meet.location || 'TBA'}</dd>
-      ${(meet.disciplines || []).length ? html`<dt>Events</dt><dd>${meet.disciplines.join(', ')}</dd>` : null}
+      ${(meet.disciplines || []).length ? html`<dt>Events</dt><dd><${DiscTags} list=${meet.disciplines} /></dd>` : null}
       ${meet.deadline ? html`<dt>Deadline</dt><dd style="color:#f2a7b3;font-weight:600">${fmtDate(meet.deadline)}${meet.lateDeadline ? ' · late until ' + fmtDate(meet.lateDeadline, false) : ''}</dd>` : null}
     </dl>
     ${meet.intro ? html`<p>${meet.intro}</p>` : null}
@@ -204,6 +204,7 @@ function SignupPage({ boot, me, meetId, entryId, reload, notify }) {
   const [name, setName] = useState(other ? '' : me.name || '');
   const [answers, setAnswers] = useState({});
   const [errs, setErrs] = useState({});
+  const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
   const [fail, setFail] = useState('');
   const nameId = useId('nm');
@@ -223,13 +224,32 @@ function SignupPage({ boot, me, meetId, entryId, reload, notify }) {
   const canEdit = st === 'open' || st === 'late' || me.isCoord;
   const toRoster = () => { location.hash = '#/meet/' + meetId + '/roster'; };
 
-  const save = async (e) => {
-    e.preventDefault();
+  const check = () => {
     const v = validate(meet, answers);
     if (!name.trim()) v._name = other ? 'Please enter their name.' : 'Please enter your name.';
     if (adding && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim())) v._email = 'Please enter their Google email.';
+    return v;
+  };
+  // After a rejected submit, the red outlines update as each answer is fixed.
+  useEffect(() => {
+    if (!tried) return;
+    const v = check();
     setErrs(v);
-    if (Object.keys(v).length) { setFail('A few answers are missing — see the highlighted questions.'); return; }
+    if (!Object.keys(v).length) setFail('');
+  }, [answers, name, email]);
+
+  const save = async (e) => {
+    e.preventDefault();
+    const v = check();
+    setErrs(v); setTried(true);
+    if (Object.keys(v).length) {
+      setFail('A few answers are missing — they’re outlined in red.');
+      setTimeout(() => {
+        const el = document.querySelector('form .invalid');
+        if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); const f = el.matches('input,select,textarea') ? el : el.querySelector('input,select,textarea,button'); if (f) f.focus({ preventScroll: true }); }
+      }, 0);
+      return;
+    }
     setBusy(true); setFail('');
     // Keep Men+/Women+ only for the disciplines they're actually competing.
     const discs = competingDisciplines(meet, answers);
@@ -281,19 +301,19 @@ function SignupPage({ boot, me, meetId, entryId, reload, notify }) {
         ${existing && !other ? html`<div class="note ok">You're signed up. Changes save to your existing entry${meet.deadline ? html` — you can edit until <strong>${fmtDate(meet.lateDeadline || meet.deadline)}</strong>` : ''}.</div>` : null}
         ${!loaded ? html`<p class="muted">Loading your entry…</p>` : st === 'none' ? null : html`
           <section class="card">
-            <div class="field">
+            <div class=${'field' + (errs._name ? ' invalid' : '')}>
               <label for=${nameId}>${other ? 'Their name' : 'Your name'} <span class="req" aria-hidden="true">*</span></label>
               <input id=${nameId} value=${name} disabled=${!canEdit} onInput=${(e) => setName(e.target.value)} />
               ${other ? (existing ? html`<div class="help">${existing.email}</div>` : null) : html`<div class="help">Signed in as ${me.email}</div>`}
               ${errs._name ? html`<div class="err">${errs._name}</div>` : null}
             </div>
-            ${adding ? html`<div class="field">
+            ${adding ? html`<div class=${'field' + (errs._email ? ' invalid' : '')}>
               <label for=${emailId}>Their Google email <span class="req" aria-hidden="true">*</span></label>
               <input id=${emailId} type="email" value=${email} onInput=${(e) => setEmail(e.target.value)} placeholder="name@gmail.com" />
               <div class="help">The one they sign in with, so they can see and edit this entry later.</div>
               ${errs._email ? html`<div class="err">${errs._email}</div>` : null}
             </div>` : null}
-            ${visible.map((q) => html`<${QuestionField} key=${q.id} q=${q} meet=${meet} answers=${answers} value=${answers[q.id]} error=${errs[q.id]}
+            ${visible.map((q) => html`<${QuestionField} key=${q.id} q=${q} meet=${meet} answers=${answers} value=${answers[q.id]} error=${errs[q.id]} at=${errs[q.id + '@']}
               onChange=${(v) => setAnswers({ ...answers, [q.id]: v })} />`)}
           </section>
           ${fail ? html`<div class="note bad" role="alert">${fail}</div>` : null}
@@ -328,33 +348,20 @@ function RosterPage({ boot, me, meetId, reload, notify }) {
   const qs = (meet.questions || []).filter((x) => me.isCoord || !x.private);
   const rows = data.signups.filter((s) => !q || s.name.toLowerCase().includes(q.toLowerCase()));
 
-  // Summary tiles
-  const tiles = [['Signed up', data.signups.length]];
-  qs.forEach((x) => {
-    if (x.type === 'compete') {
-      (meet.disciplines || []).forEach((d) => {
-        const people = data.signups.filter((s) => ((s.answers[x.id] || {}).disciplines || []).includes(d));
-        tiles.push([d + ' athletes', people.length]);
-        if (people.length) (ML.EVENTS[d] || []).forEach((e) => tiles.push([d + ' ' + e, people.filter((s) => ((s.answers[x.id][d] || {}).events || []).includes(e)).length]));
-      });
-    } else if (x.type === 'choice' && x.options.length <= 4 && !x.private) {
-      x.options.forEach((o) => tiles.push([o, data.signups.filter((s) => s.answers[x.id] === o).length]));
-    } else if (x.type === 'multi' && x.id === 'sessions') {
-      x.options.forEach((o) => tiles.push([o, data.signups.filter((s) => (s.answers[x.id] || []).includes(o)).length]));
-    }
-  });
+  // Dashboard: a card per discipline, a box per level, the names in each.
+  const groups = rosterGroups(meet, data.signups);
 
   const cell = (x, s) => {
     const v = s.answers[x.id];
     if (x.type === 'compete' && v) {
       return (v.disciplines || []).map((d) => d === 'T&T'
-        ? html`<div><strong>T&T</strong> ${Object.entries(v.TT || {}).filter(([, l]) => l !== 'Not competing').map(([e, l]) => e + ' (' + l + ')').join(', ')}</div>`
-        : html`<div><strong>${d}</strong> ${(v[d] || {}).level || ''}<br />${((v[d] || {}).events || []).map((e) => html`<span class="ev">${e}</span>`)}</div>`);
+        ? html`<div><${DiscTag} d="T&T" /> ${Object.entries(v.TT || {}).filter(([, l]) => l !== 'Not competing').map(([e, l]) => e + ' (' + l + ')').join(', ')}</div>`
+        : html`<div><${DiscTag} d=${d} /> ${(v[d] || {}).level || ''}<br />${((v[d] || {}).events || []).map((e) => html`<span class="ev">${e}</span>`)}</div>`);
     }
     if (x.type === 'priority' && v) {
       return Object.entries(v).map(([d, evs]) => {
         const list = Object.entries(evs).filter(([, p]) => p !== ML.PRIORITY[2]);
-        return list.length ? html`<div><strong>${d}</strong> ${list.map(([e, p]) => html`<span class=${'ev' + (p === ML.PRIORITY[1] ? ' maybe' : '')} title=${p}>${e}</span>`)}</div>` : null;
+        return list.length ? html`<div><${DiscTag} d=${d} /> ${list.map(([e, p]) => html`<span class=${'ev' + (p === ML.PRIORITY[1] ? ' maybe' : '')} title=${p}>${e}</span>`)}</div>` : null;
       });
     }
     return answerText(x, v);
@@ -380,26 +387,120 @@ function RosterPage({ boot, me, meetId, reload, notify }) {
           : (st === 'open' || st === 'late') ? html`<a class="btn primary" href=${'#/meet/' + meet.id}>Sign up</a>` : null}
       </div>
     </div>
-    <div class="stats">${tiles.map(([k, v]) => html`<div class="stat"><div class="k">${k}</div><div class="v">${v}</div></div>`)}</div>
-    <section class="card flush">
+    <p class="muted" style="margin:0">${data.signups.length} signed up · ${me.isCoord ? 'You see every answer as a coordinator.' : 'Only you and the coordinators can see your private answers.'}</p>
+    ${groups.length ? html`<div class="dash">${groups.map((g) => html`<section class=${'card dcard' + (g.disc ? ' b-' + discKey(g.disc) : '')}>
+      <div class="row between"><h2>${g.disc ? html`<${DiscTag} d=${g.disc} />` : null} ${g.title}</h2><span class="small muted">${g.count} ${g.count === 1 ? 'person' : 'people'}</span></div>
+      <div class="lvls">${g.boxes.map((bx) => html`<div class="lvl">
+        <h3>${bx.title} <span class="small muted">${bx.people.length}</span></h3>
+        <ul>${bx.people.map((p) => html`<li class=${p.mine ? 'me' : ''}><span>${p.name}${p.mine ? ' (you)' : ''}</span>
+          ${p.tags && p.tags.length ? html`<span class="evs">${p.tags.map(([t, maybe]) => html`<span class=${'ev' + (maybe ? ' maybe' : '')} title=${maybe ? "If there's a spot" : null}>${t}</span>`)}</span>` : null}</li>`)}</ul>
+      </div>`)}</div>
+    </section>`)}</div>` : null}
+
+    ${me.isCoord ? html`<section class="card flush">
       <div class="row" style="padding:14px 16px;justify-content:space-between;border-bottom:1px solid var(--line)">
+        <h2 style="margin:0">All entries</h2>
         <label class="sr" for=${searchId}>Search names</label>
         <input id=${searchId} placeholder="Search names" style="max-width:260px" value=${q} onInput=${(e) => setQ(e.target.value)} />
-        <span class="small muted">${me.isCoord ? 'You see every answer as a coordinator.' : 'Only you and the coordinators can see or edit your private answers.'}</span>
       </div>
       <div class="tbl-wrap"><table>
-        <thead><tr><th>Name</th>${me.isCoord ? html`<th>Email</th>` : null}${qs.map((x) => html`<th>${x.label.length > 34 ? x.label.slice(0, 32) + '…' : x.label}</th>`)}<th><span class="sr">Actions</span></th></tr></thead>
+        <thead><tr><th>Name</th><th>Email</th>${qs.map((x) => html`<th>${x.label.length > 34 ? x.label.slice(0, 32) + '…' : x.label}</th>`)}<th><span class="sr">Actions</span></th></tr></thead>
         <tbody>${rows.length ? rows.map((s) => html`<tr class=${s.mine ? 'me' : ''}>
           <td style="font-weight:600;white-space:nowrap">${s.name}${s.mine ? ' (you)' : ''}</td>
-          ${me.isCoord ? html`<td class="small">${s.email}</td>` : null}
-          ${qs.map((x) => html`<td>${cell(x, s)}</td>`)}
-          <td style="text-align:right;white-space:nowrap">${me.isCoord ? html`<a class=${'btn sm ' + (s.mine ? 'mine' : 'ghost')} href=${entryLink(s)}>Edit</a>
-              <button type="button" class="btn sm danger" style="margin-left:6px" aria-label=${'Remove ' + s.name} onClick=${() => remove(s)}>Remove</button>`
-            : s.mine ? html`<a class="btn mine sm" href=${'#/meet/' + meet.id}>Edit</a>` : null}</td>
-        </tr>`) : html`<tr><td colspan="20" class="muted">Nobody yet.</td></tr>`}</tbody>
+          <td class="small">${s.email}</td>
+          ${qs.map((x) => html`<td>${ML.isVisible(x, s.answers) ? cell(x, s) : ''}</td>`)}
+          <td style="text-align:right;white-space:nowrap"><a class=${'btn sm ' + (s.mine ? 'mine' : 'ghost')} href=${entryLink(s)}>Edit</a>
+            <button type="button" class="btn sm danger" style="margin-left:6px" aria-label=${'Remove ' + s.name} onClick=${() => remove(s)}>Remove</button></td>
+        </tr>`) : html`<tr><td colspan="40" class="muted">Nobody yet.</td></tr>`}</tbody>
       </table></div>
-    </section>
+    </section>` : html`<${MyEntry} meet=${meet} entry=${data.signups.find((s) => s.mine)} st=${st} cell=${cell} />`}
   </main>`;
+}
+
+// Your own answers, with a button to change them (what non-coordinators see under the dashboard).
+function MyEntry({ meet, entry, st, cell }) {
+  const open = st === 'open' || st === 'late';
+  if (!entry) {
+    return html`<section class="card"><h2>Your entry</h2>
+      <p class="muted">You're not signed up for this meet.</p>
+      ${open ? html`<a class="btn primary" style="align-self:flex-start" href=${'#/meet/' + meet.id}>Sign up</a>` : null}</section>`;
+  }
+  const qs = (meet.questions || []).filter((x) => ML.isVisible(x, entry.answers) && entry.answers[x.id] !== undefined && entry.answers[x.id] !== '');
+  return html`<section class="card">
+    <div class="row between"><h2>Your entry</h2>
+      ${open ? html`<a class="btn mine" href=${'#/meet/' + meet.id}>Edit my entry</a>` : html`<span class="small muted">Signups are closed. Message a meet coordinator for changes.</span>`}</div>
+    <dl class="mine-dl">
+      <dt>Name</dt><dd>${entry.name}</dd>
+      ${qs.map((x) => html`<dt>${x.label}${x.private ? html` <span class="small muted">(private)</span>` : null}</dt><dd>${cell(x, entry)}</dd>`)}
+    </dl>
+  </section>`;
+}
+
+// Build the dashboard groups: one per discipline (boxes = levels), or for forms without a
+// "What are you competing?" question, the event-priority grid or the volunteer times.
+function rosterGroups(meet, signups) {
+  const qs = meet.questions || [];
+  const comp = qs.find((x) => x.type === 'compete');
+  const prio = qs.find((x) => x.type === 'priority');
+  const sess = qs.find((x) => x.type === 'multi' && x.id === 'sessions');
+  const person = (s, tags) => ({ name: s.name, mine: s.mine, tags });
+  const byName = (a, b) => a.name.localeCompare(b.name);
+  const out = [];
+  const placed = new Set();
+  const discs = (meet.disciplines || []).length ? meet.disciplines : ['WAG', 'MAG'];
+
+  if (comp) {
+    discs.forEach((d) => {
+      const boxes = new Map();
+      const add = (lvl, p) => { if (!boxes.has(lvl)) boxes.set(lvl, []); boxes.get(lvl).push(p); };
+      let count = 0;
+      signups.forEach((s) => {
+        const v = ML.isVisible(comp, s.answers) ? s.answers[comp.id] : null;
+        if (!v || !(v.disciplines || []).includes(d)) return;
+        placed.add(s.id); count++;
+        if (d === 'T&T') {
+          const evs = Object.entries(v.TT || {}).filter(([, l]) => l && l !== 'Not competing');
+          const lv = {};
+          evs.forEach(([e, l]) => { (lv[l] = lv[l] || []).push([e, false]); });
+          if (!evs.length) add('Level not chosen', person(s, []));
+          Object.entries(lv).forEach(([l, tags]) => add(l, person(s, tags)));
+        } else {
+          const dv = v[d] || {};
+          add(dv.level || 'Level not chosen', person(s, (dv.events || []).map((e) => [e, false])));
+        }
+      });
+      if (!count) return;
+      const order = d === 'T&T' ? ML.TT_LEVELS : ML.levelsFor(d);
+      const keys = [...boxes.keys()].sort((a, b) => {
+        const ia = order.indexOf(a), ib = order.indexOf(b);
+        return (ia < 0 ? 999 : ia) - (ib < 0 ? 999 : ib) || a.localeCompare(b);
+      });
+      out.push({ key: d, disc: d, title: '', count, boxes: keys.map((k) => ({ title: k, people: boxes.get(k).sort(byName) })) });
+    });
+  } else if (prio) {
+    discs.filter((d) => ML.EVENTS[d]).forEach((d) => {
+      const people = [];
+      signups.forEach((s) => {
+        const v = ML.isVisible(prio, s.answers) ? (s.answers[prio.id] || {})[d] : null;
+        const tags = Object.entries(v || {}).filter(([, p]) => p !== ML.PRIORITY[2]).map(([e, p]) => [e, p === ML.PRIORITY[1]]);
+        if (!tags.length) return;
+        placed.add(s.id); people.push(person(s, tags));
+      });
+      if (people.length) out.push({ key: d, disc: d, title: '', count: people.length, boxes: [{ title: 'Competing', people: people.sort(byName) }] });
+    });
+  }
+  if (sess && !comp && !prio) {
+    const boxes = sess.options.map((o) => ({ title: o, people: signups.filter((s) => (s.answers[sess.id] || []).includes(o)).map((s) => person(s, [])).sort(byName) }))
+      .filter((b) => b.people.length);
+    signups.forEach((s) => placed.add(s.id));
+    if (boxes.length) out.push({ key: 'sess', title: 'Volunteer times', count: signups.length, boxes });
+  }
+  const rest = signups.filter((s) => !placed.has(s.id));
+  if (rest.length) {
+    out.push({ key: 'none', title: comp || prio ? 'Not competing' : 'Signed up', count: rest.length,
+      boxes: [{ title: comp || prio ? 'Volunteering or not competing' : 'Everyone', people: rest.map((s) => person(s, [])).sort(byName) }] });
+  }
+  return out;
 }
 
 authReady
