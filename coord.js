@@ -78,6 +78,7 @@ export function SeasonPage({ boot, reload, notify }) {
           <a class="btn ghost" href="#/coord/season-tasks">Open season checklist</a>
         </section>
         <${LevelsCard} boot=${boot} reload=${reload} notify=${notify} />
+        <${DigestCard} boot=${boot} reload=${reload} notify=${notify} />
         <${TextsCard} boot=${boot} reload=${reload} notify=${notify} />
       </div>
     </div>
@@ -180,6 +181,33 @@ function LevelsCard({ boot, reload, notify }) {
       ${dirty ? html`<button type="button" class="btn primary" onClick=${save}>Save levels</button>` : null}
       <button type="button" class="btn ghost sm" onClick=${reset}>Use defaults</button>
     </div>
+  </section>`;
+}
+
+// Weekly task emails (sent by the Apps Script in apps-script/Digest.gs, which reads this switch).
+function DigestCard({ boot, reload, notify }) {
+  const d = boot.settings.digest || {};
+  const [exec, setExec] = useState(d.execEmail || 'gymnastics-officers@mit.edu');
+  const [busy, setBusy] = useState(false);
+  const eid = useId('dg');
+  const save = async (patch) => {
+    setBusy(true);
+    try {
+      const next = { on: !!d.on, execEmail: exec.trim().toLowerCase(), ...patch };
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(next.execEmail)) throw new Error('Enter a valid exec email address.');
+      await call('saveSettings', { settings: { digest: next } }); await reload();
+      notify(patch.on === undefined ? 'Saved.' : patch.on ? 'Weekly task emails are on.' : 'Weekly task emails are off.');
+    } catch (e) { notify(e.message); }
+    setBusy(false);
+  };
+  return html`<section class="card">
+    <div class="row between" style="align-items:center"><h2 style="margin:0">Weekly task emails</h2>
+      <label class="switch"><input type="checkbox" role="switch" checked=${!!d.on} disabled=${busy} onChange=${(e) => save({ on: e.target.checked })} />
+        <span>${d.on ? 'On' : 'Off'}</span></label></div>
+    <p class="small muted">Every Monday morning, each owner gets their overdue tasks and the ones due in the next week, by meet. Meet coords tasks go to every coordinator with an email above; tasks for one person go to that person.</p>
+    <div class="field"><label for=${eid}>Exec tasks go to</label>
+      <div class="row" style="flex-wrap:nowrap"><input id=${eid} type="email" value=${exec} autocomplete="off" data-1p-ignore onInput=${(e) => setExec(e.target.value)} />
+      ${exec.trim().toLowerCase() !== (d.execEmail || 'gymnastics-officers@mit.edu') ? html`<button type="button" class="btn primary sm" disabled=${busy} onClick=${() => save({})}>Save</button>` : null}</div></div>
   </section>`;
 }
 

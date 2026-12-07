@@ -47,6 +47,24 @@ Do this signed in to the Google account that should own the team's data. The fre
 ### 4. Add the coordinators
 Sign in on the site with an email from step 2. The first coordinator sign-in fills in the season from `SEED_MEETS`. Then open **Coordinator** and enter each meet coordinator's Google email under **This season's roles**.
 
+## Weekly task emails (about 5 minutes, once)
+
+`apps-script/Digest.gs` emails each task owner on Monday mornings: their overdue tasks plus the
+ones due in the next 7 days, grouped by meet with a link to each checklist. It runs free in
+Google Apps Script under the account that owns the Firebase project and sends from that Gmail.
+
+1. Signed in as the Firebase project owner, go to [script.google.com](https://script.google.com) → **New project**. Name it "Meet task emails".
+2. Paste `apps-script/Digest.gs` over the code in `Code.gs`.
+3. Project Settings (gear) → tick **Show "appsscript.json" manifest file in editor**. Back in the editor, open `appsscript.json` and paste in `apps-script/appsscript.json`.
+4. Choose `sendSampleToMe` in the function menu → **Run** → allow access. You get this week's emails, addressed to you only.
+5. Choose `installWeeklyTrigger` → **Run**. That schedules Monday 8–9am.
+6. On the site, **Coordinator → Season → Weekly task emails** → switch it **On**. Nothing is sent while it's off.
+
+Who gets what: "Meet coords" tasks go to every coordinator with an email; "Exec" tasks go to the
+exec address on that card (gymnastics-officers@mit.edu by default); Treasurers / Social chair to the
+people in those roles; a task owned by one person to that person. A task whose owner has no email
+goes to the meet coordinators.
+
 ## Privacy
 
 - Each signup is stored twice: a full copy that only the person and coordinators can read (`signups`), and a team-visible copy with just their name and non-private answers (`roster`).
