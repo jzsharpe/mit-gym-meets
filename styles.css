@@ -103,7 +103,7 @@ main { max-width: 1180px; margin: 0 auto; padding: 32px 24px 72px; display: flex
 /* tables */
 .tbl-wrap { overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; }
-.card.flush table { min-width: 760px; }
+
 th { font-size: 12px; font-weight: 600; color: var(--muted); text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); white-space: nowrap; }
 td { font-size: 14px; padding: 11px 12px; border-bottom: 1px solid var(--line-2); vertical-align: top; }
 tr.me td { background: var(--green-bg); }
@@ -166,3 +166,11 @@ tr.me td { background: var(--green-bg); }
 .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 12px 18px; border-radius: 10px; font-size: 14px; z-index: 10; box-shadow: 0 6px 24px rgba(0,0,0,.2); }
 .center { min-height: 60vh; display: flex; align-items: center; justify-content: center; }
 .signin { max-width: 440px; width: 100%; }
+
+/* Season page meet list: wraps on narrow screens instead of scrolling sideways */
+.mrow { display: flex; flex-wrap: wrap; gap: 8px 16px; padding: 14px 16px; border-bottom: 1px solid var(--line-2); }
+.mrow:last-child { border-bottom: 0; }
+.mdate { flex: 0 0 96px; font-size: 14px; padding-top: 2px; }
+.mmain { flex: 1 1 240px; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.mmeta { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; margin-top: 4px; }
+.mact { display: flex; flex-wrap: wrap; gap: 6px; align-items: flex-start; }

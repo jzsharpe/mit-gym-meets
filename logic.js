@@ -362,6 +362,41 @@ var ML = (function () {
       },
 
       // ----- coordinator only -----
+      // Add someone, or change anyone's entry (any time, even after signups close).
+      coordSaveSignup: function (a) {
+        requireCoord();
+        var meet = meetById(a.meetId);
+        var name = String(a.name || '').trim();
+        if (!name) throw new Error('Please enter their name.');
+        var all = db.all('signups');
+        var prev = a.id ? all.filter(function (s) { return s.id === a.id; })[0] : null;
+        var email = prev ? prev.email : lc(a.email);
+        if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new Error('Please enter their Google email, so the entry is theirs when they sign in.');
+        if (!prev) {
+          prev = all.filter(function (s) { return s.meetId === meet.id && lc(s.email) === email; })[0];
+          if (prev) throw new Error(prev.name + ' is already signed up for this meet. Use Edit on their row instead.');
+        }
+        var answers = {};
+        (meet.questions || []).forEach(function (q) {
+          if (a.answers && a.answers[q.id] !== undefined && isVisible(q, a.answers)) answers[q.id] = a.answers[q.id];
+        });
+        var row = { id: prev ? prev.id : meet.id + '|' + email, meetId: meet.id, email: email, name: name, answers: answers,
+          createdAt: prev ? prev.createdAt : nowIso(), updatedAt: nowIso(), late: prev ? !!prev.late : signupState(meet) === 'late' };
+        db.put('signups', row);
+        return row;
+      },
+
+      coordWithdraw: function (a) {
+        requireCoord();
+        db.del('signups', a.id);
+        return true;
+      },
+
+      coordGetSignup: function (a) {
+        requireCoord();
+        return db.all('signups').filter(function (s) { return s.id === a.id; })[0] || null;
+      },
+
       saveMeet: function (a) {
         requireCoord();
         var m = a.meet || {};

@@ -45,6 +45,9 @@ function App() {
   let page;
   if (!a) page = html`<${MeetList} ...${ctx} />`;
   else if (a === 'meet' && b && c === 'roster') page = html`<${RosterPage} ...${ctx} meetId=${b} />`;
+  else if (a === 'meet' && b && c === 'entry' && d) page = boot.me.isCoord
+    ? html`<${SignupPage} ...${ctx} meetId=${b} entryId=${decodeURIComponent(d)} key=${d} />`
+    : html`<main><div class="note bad">Only meet coordinators can edit other people's entries.</div><a class="back" href="#/">← All meets</a></main>`;
   else if (a === 'meet' && b) page = html`<${SignupPage} ...${ctx} meetId=${b} />`;
   else if (a === 'coord' && !boot.me.isCoord) page = html`<main><div class="note bad">Only meet coordinators can open this page. Ask a coordinator to add your email on the Season page.</div><a class="back" href="#/">← All meets</a></main>`;
   else if (a === 'coord' && b === 'meet' && c && d === 'checklist') page = html`<${ChecklistPage} ...${ctx} meetId=${c} />`;
@@ -190,11 +193,15 @@ function MeetInfo({ meet, boot }) {
   </aside>`;
 }
 
-function SignupPage({ boot, me, meetId, reload, notify }) {
+// entryId: a coordinator editing someone else's entry ('new' = adding someone).
+function SignupPage({ boot, me, meetId, entryId, reload, notify }) {
   const meet = boot.meets.find((m) => m.id === meetId);
+  const other = !!entryId, adding = entryId === 'new';
+  const [email, setEmail] = useState('');
+  const emailId = useId('em');
   const [loaded, setLoaded] = useState(false);
   const [existing, setExisting] = useState(null);
-  const [name, setName] = useState(me.name || '');
+  const [name, setName] = useState(other ? '' : me.name || '');
   const [answers, setAnswers] = useState({});
   const [errs, setErrs] = useState({});
   const [busy, setBusy] = useState(false);
@@ -203,8 +210,10 @@ function SignupPage({ boot, me, meetId, reload, notify }) {
 
   useEffect(() => {
     if (!meet) return;
-    call('mySignup', { meetId }).then((s) => {
+    const load = adding ? Promise.resolve(null) : other ? call('coordGetSignup', { id: entryId }) : call('mySignup', { meetId });
+    load.then((s) => {
       if (s) { setExisting(s); setName(s.name); setAnswers(s.answers || {}); }
+      else if (other && !adding) setFail('That entry no longer exists.');
       setLoaded(true);
     }).catch((e) => { setFail(e.message); setLoaded(true); });
   }, [meetId]);
@@ -212,23 +221,39 @@ function SignupPage({ boot, me, meetId, reload, notify }) {
   if (!meet) return html`<main><p>That meet isn't on the schedule anymore.</p><a href="#/">All meets</a></main>`;
   const st = ML.signupState(meet, boot.today);
   const canEdit = st === 'open' || st === 'late' || me.isCoord;
+  const toRoster = () => { location.hash = '#/meet/' + meetId + '/roster'; };
 
   const save = async (e) => {
     e.preventDefault();
     const v = validate(meet, answers);
-    if (!name.trim()) v._name = 'Please enter your name.';
+    if (!name.trim()) v._name = other ? 'Please enter their name.' : 'Please enter your name.';
+    if (adding && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim())) v._email = 'Please enter their Google email.';
     setErrs(v);
     if (Object.keys(v).length) { setFail('A few answers are missing — see the highlighted questions.'); return; }
     setBusy(true); setFail('');
     try {
-      await call('saveSignup', { meetId, name, answers });
-      await reload();
-      notify(existing ? 'Your entry is updated.' : 'You’re signed up!');
-      location.hash = '#/meet/' + meetId + '/roster';
+      if (other) {
+        await call('coordSaveSignup', { meetId, id: adding ? undefined : entryId, name, email, answers });
+        await reload();
+        notify(adding ? name.trim() + ' is signed up.' : name.trim() + '’s entry is updated.');
+      } else {
+        await call('saveSignup', { meetId, name, answers });
+        await reload();
+        notify(existing ? 'Your entry is updated.' : 'You’re signed up!');
+      }
+      toRoster();
     } catch (err) { setFail(err.message); }
     setBusy(false);
   };
   const withdraw = async () => {
+    if (other) {
+      if (!confirm('Remove ' + existing.name + ' from ' + meet.name + '? Their answers will be deleted.')) return;
+      setBusy(true);
+      try { await call('coordWithdraw', { id: existing.id }); await reload(); notify(existing.name + ' was removed from ' + meet.name + '.'); toRoster(); }
+      catch (err) { setFail(err.message); }
+      setBusy(false);
+      return;
+    }
     if (!confirm('Take yourself off the list for ' + meet.name + '?')) return;
     setBusy(true);
     try { await call('withdraw', { meetId }); await reload(); notify('You’ve been removed from ' + meet.name + '.'); location.hash = '#/'; }
@@ -238,7 +263,7 @@ function SignupPage({ boot, me, meetId, reload, notify }) {
 
   const visible = (meet.questions || []).filter((q) => ML.isVisible(q, answers));
   return html`<main>
-    <a class="back" href="#/">← All meets</a>
+    ${other ? html`<a class="back" href=${'#/meet/' + meetId + '/roster'}>← Who's going</a>` : html`<a class="back" href="#/">← All meets</a>`}
     <div class="cols">
       <${MeetInfo} meet=${meet} boot=${boot} />
       <form class="grow stack" style="gap:18px" onSubmit=${save} novalidate>
@@ -246,22 +271,29 @@ function SignupPage({ boot, me, meetId, reload, notify }) {
         ${st === 'soon' ? html`<div class="note warn">Signups for this meet aren't open yet.${me.isCoord ? ' (You can still test the form as a coordinator.)' : ''}</div>` : null}
         ${st === 'closed' && !me.isCoord ? html`<div class="note bad">Signups are closed. Message a meet coordinator if you need a change.</div>` : null}
         ${st === 'late' ? html`<div class="note warn">The regular deadline has passed — late signups are still open until ${fmtDate(meet.lateDeadline)} (late fee may apply).</div>` : null}
-        ${existing ? html`<div class="note ok">You're signed up. Changes save to your existing entry${meet.deadline ? html` — you can edit until <strong>${fmtDate(meet.lateDeadline || meet.deadline)}</strong>` : ''}.</div>` : null}
+        ${other ? html`<div class="note warn">${adding ? 'Adding someone to this meet as a coordinator.' : html`Editing <strong>${existing ? existing.name : '…'}</strong>’s entry as a coordinator.`} You can do this even after signups close.</div>` : null}
+        ${existing && !other ? html`<div class="note ok">You're signed up. Changes save to your existing entry${meet.deadline ? html` — you can edit until <strong>${fmtDate(meet.lateDeadline || meet.deadline)}</strong>` : ''}.</div>` : null}
         ${!loaded ? html`<p class="muted">Loading your entry…</p>` : st === 'none' ? null : html`
           <section class="card">
             <div class="field">
-              <label for=${nameId}>Your name <span class="req" aria-hidden="true">*</span></label>
+              <label for=${nameId}>${other ? 'Their name' : 'Your name'} <span class="req" aria-hidden="true">*</span></label>
               <input id=${nameId} value=${name} disabled=${!canEdit} onInput=${(e) => setName(e.target.value)} />
-              <div class="help">Signed in as ${me.email}</div>
+              ${other ? (existing ? html`<div class="help">${existing.email}</div>` : null) : html`<div class="help">Signed in as ${me.email}</div>`}
               ${errs._name ? html`<div class="err">${errs._name}</div>` : null}
             </div>
+            ${adding ? html`<div class="field">
+              <label for=${emailId}>Their Google email <span class="req" aria-hidden="true">*</span></label>
+              <input id=${emailId} type="email" value=${email} onInput=${(e) => setEmail(e.target.value)} placeholder="name@gmail.com" />
+              <div class="help">The one they sign in with, so they can see and edit this entry later.</div>
+              ${errs._email ? html`<div class="err">${errs._email}</div>` : null}
+            </div>` : null}
             ${visible.map((q) => html`<${QuestionField} key=${q.id} q=${q} meet=${meet} value=${answers[q.id]} error=${errs[q.id]}
               onChange=${(v) => setAnswers({ ...answers, [q.id]: v })} />`)}
           </section>
           ${fail ? html`<div class="note bad" role="alert">${fail}</div>` : null}
           ${canEdit ? html`<div class="row">
-            <button class="btn primary" type="submit" disabled=${busy}>${busy ? 'Saving…' : existing ? 'Save my changes' : 'Sign me up'}</button>
-            ${existing ? html`<button class="btn danger" type="button" disabled=${busy} onClick=${withdraw}>Take me off this meet</button>` : null}
+            <button class="btn primary" type="submit" disabled=${busy}>${busy ? 'Saving…' : other ? (adding ? 'Add to meet' : 'Save changes') : existing ? 'Save my changes' : 'Sign me up'}</button>
+            ${existing ? html`<button class="btn danger" type="button" disabled=${busy} onClick=${withdraw}>${other ? 'Remove from meet' : 'Take me off this meet'}</button>` : null}
           </div>` : null}`}
       </form>
     </div>
@@ -269,12 +301,19 @@ function SignupPage({ boot, me, meetId, reload, notify }) {
 }
 
 // ---------------- Who's going ----------------
-function RosterPage({ boot, me, meetId }) {
+function RosterPage({ boot, me, meetId, reload, notify }) {
   const [data, setData] = useState(null);
   const [fail, setFail] = useState('');
   const [q, setQ] = useState('');
   const searchId = useId('s');
-  useEffect(() => { call('roster', { meetId }).then(setData).catch((e) => setFail(e.message)); }, [meetId]);
+  const load = () => call('roster', { meetId }).then(setData).catch((e) => setFail(e.message));
+  useEffect(() => { load(); }, [meetId]);
+  const remove = async (s) => {
+    if (!confirm('Remove ' + s.name + ' from ' + data.meet.name + '? Their answers will be deleted.')) return;
+    try { await call('coordWithdraw', { id: s.id }); await reload(); await load(); notify(s.name + ' was removed.'); }
+    catch (e) { notify('Not removed: ' + e.message); }
+  };
+  const entryLink = (s) => (s.mine ? '#/meet/' + meetId : '#/meet/' + meetId + '/entry/' + encodeURIComponent(s.id));
   if (fail) return html`<main><div class="note bad">${fail}</div><a href="#/">All meets</a></main>`;
   if (!data) return html`<main><p class="muted">Loading…</p></main>`;
 
@@ -329,7 +368,8 @@ function RosterPage({ boot, me, meetId }) {
         <h1>${meet.name} — who's going</h1>
       </div>
       <div class="row">
-        ${me.isCoord ? html`<button type="button" class="btn ghost" onClick=${exportCsv}>Download CSV</button>` : null}
+        ${me.isCoord ? html`<button type="button" class="btn ghost" onClick=${exportCsv}>Download CSV</button>
+          <a class="btn coord" href=${'#/meet/' + meet.id + '/entry/new'}>+ Add someone</a>` : null}
         ${boot.mine[meet.id] ? html`<a class="btn mine" href=${'#/meet/' + meet.id}>✓ Edit my entry</a>`
           : (st === 'open' || st === 'late') ? html`<a class="btn primary" href=${'#/meet/' + meet.id}>Sign up</a>` : null}
       </div>
@@ -347,7 +387,9 @@ function RosterPage({ boot, me, meetId }) {
           <td style="font-weight:600;white-space:nowrap">${s.name}${s.mine ? ' (you)' : ''}</td>
           ${me.isCoord ? html`<td class="small">${s.email}</td>` : null}
           ${qs.map((x) => html`<td>${cell(x, s)}</td>`)}
-          <td style="text-align:right">${s.mine ? html`<a class="btn mine sm" href=${'#/meet/' + meet.id}>Edit</a>` : null}</td>
+          <td style="text-align:right;white-space:nowrap">${me.isCoord ? html`<a class=${'btn sm ' + (s.mine ? 'mine' : 'ghost')} href=${entryLink(s)}>Edit</a>
+              <button type="button" class="btn sm danger" style="margin-left:6px" aria-label=${'Remove ' + s.name} onClick=${() => remove(s)}>Remove</button>`
+            : s.mine ? html`<a class="btn mine sm" href=${'#/meet/' + meet.id}>Edit</a>` : null}</td>
         </tr>`) : html`<tr><td colspan="20" class="muted">Nobody yet.</td></tr>`}</tbody>
       </table></div>
     </section>

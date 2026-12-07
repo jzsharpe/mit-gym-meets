@@ -238,6 +238,15 @@ async function savePeople(roles, settings) {
 }
 
 const sigId = (meetId, uid) => meetId + '__' + uid;
+const mineQuery = (user, meetId) => fb.F.query(col('signups'), fb.F.where('email', '==', user.email),
+  ...(meetId ? [fb.F.where('meetId', '==', meetId)] : []));
+// My entry for a meet: one I made, or one a coordinator added under my email.
+const findMine = async (user, meetId) => (await getAll(mineQuery(user, meetId)))[0] || null;
+const sharedAnswers = (meet, answers) => {
+  const out = {};
+  (meet.questions || []).forEach((q) => { if (!q.private && answers[q.id] !== undefined) out[q.id] = answers[q.id]; });
+  return out;
+};
 
 function checkOpen(meet, user, verb) {
   const st = ML.signupState(meet);
@@ -257,12 +266,10 @@ const actions = {
     const user = await me();
     let meets = await getAll(col('meets'));
     if (!meets.length && user.isCoord) { await seed(); meets = await getAll(col('meets')); }
-    const [pub, roster] = await Promise.all([getOne('config', 'public'), getAll(col('roster'))]);
+    const [pub, roster, own] = await Promise.all([getOne('config', 'public'), getAll(col('roster')), getAll(mineQuery(user))]);
     const counts = {}, mine = {};
-    roster.forEach((r) => {
-      counts[r.meetId] = (counts[r.meetId] || 0) + 1;
-      if (r.uid === user.uid) mine[r.meetId] = true;
-    });
+    roster.forEach((r) => { counts[r.meetId] = (counts[r.meetId] || 0) + 1; });
+    own.forEach((s) => { mine[s.meetId] = true; });
     const priv = (await access()).priv;
     const roles = user.isCoord && priv ? priv.roles : (pub && pub.roles) || [];
     meets = meets.filter((m) => !m.archived).sort((a, b) => (a.start || '9999').localeCompare(b.start || '9999'));
@@ -276,10 +283,10 @@ const actions = {
     const byMeet = (name) => fb.F.query(col(name), fb.F.where('meetId', '==', meetId));
     let rows;
     if (user.isCoord) {
-      rows = (await getAll(byMeet('signups'))).map((s) => ({ ...s, mine: s.uid === user.uid }));
+      rows = (await getAll(byMeet('signups'))).map((s) => ({ ...s, mine: s.email === user.email }));
     } else {
-      const [pubRows, own] = await Promise.all([getAll(byMeet('roster')), getOne('signups', sigId(meetId, user.uid))]);
-      rows = pubRows.map((r) => (r.uid === user.uid && own ? { ...own, mine: true } : { ...r, mine: false }));
+      const [pubRows, own] = await Promise.all([getAll(byMeet('roster')), findMine(user, meetId)]);
+      rows = pubRows.map((r) => (own && r.id === own.id ? { ...own, mine: true } : { ...r, mine: false }));
     }
     rows.sort((x, y) => String(x.createdAt).localeCompare(String(y.createdAt)));
     return {
@@ -291,8 +298,7 @@ const actions = {
   },
 
   async mySignup({ meetId }) {
-    const user = await me();
-    return getOne('signups', sigId(meetId, user.uid));
+    return findMine(await me(), meetId);
   },
 
   async saveSignup({ meetId, name, answers: given }) {
@@ -301,15 +307,11 @@ const actions = {
     const st = checkOpen(meet, user, 'save');
     name = String(name || '').trim();
     if (!name) throw new Error('Please enter your name.');
-    const answers = {}, shared = {};
-    (meet.questions || []).forEach((q) => {
-      if (given && given[q.id] !== undefined && ML.isVisible(q, given)) {
-        answers[q.id] = given[q.id];
-        if (!q.private) shared[q.id] = given[q.id];
-      }
-    });
-    const id = sigId(meetId, user.uid);
-    const prev = await getOne('signups', id);
+    const answers = {};
+    (meet.questions || []).forEach((q) => { if (given && given[q.id] !== undefined && ML.isVisible(q, given)) answers[q.id] = given[q.id]; });
+    const shared = sharedAnswers(meet, answers);
+    const prev = await findMine(user, meetId);
+    const id = prev ? prev.id : sigId(meetId, user.uid);
     const now = new Date().toISOString();
     const row = { id, meetId, uid: user.uid, email: user.email, name, answers,
       createdAt: prev ? prev.createdAt : now, updatedAt: now, late: prev ? !!prev.late : st === 'late' };
@@ -323,7 +325,46 @@ const actions = {
   async withdraw({ meetId }) {
     const user = await me();
     checkOpen(await meetById(meetId), user, 'withdraw');
-    const id = sigId(meetId, user.uid);
+    const prev = await findMine(user, meetId);
+    if (prev) await commit([['del', 'signups', prev.id], ['del', 'roster', prev.id]]);
+    return true;
+  },
+
+  // ----- coordinator only -----
+  async coordGetSignup({ id }) {
+    requireCoord(await me());
+    return getOne('signups', id);
+  },
+
+  // Add someone, or change anyone's entry (any time, even after signups close).
+  async coordSaveSignup({ meetId, id, name, email, answers: given }) {
+    requireCoord(await me());
+    const meet = await meetById(meetId);
+    name = String(name || '').trim();
+    if (!name) throw new Error('Please enter their name.');
+    let prev = id ? await getOne('signups', id) : null;
+    if (id && !prev) throw new Error('That entry no longer exists.');
+    email = prev ? prev.email : ML.lc(email);
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new Error('Please enter their Google email, so the entry is theirs when they sign in.');
+    if (!prev) {
+      const dup = await findMine({ email }, meetId);
+      if (dup) throw new Error(dup.name + ' is already signed up for this meet. Use Edit on their row instead.');
+    }
+    const answers = {};
+    (meet.questions || []).forEach((q) => { if (given && given[q.id] !== undefined && ML.isVisible(q, given)) answers[q.id] = given[q.id]; });
+    const now = new Date().toISOString();
+    const sid = prev ? prev.id : meetId + '__add_' + ML.uid('s');
+    const row = { id: sid, meetId, uid: prev ? prev.uid || '' : '', email, name, answers,
+      createdAt: prev ? prev.createdAt : now, updatedAt: now, late: prev ? !!prev.late : ML.signupState(meet) === 'late' };
+    await commit([
+      ['set', 'signups', sid, row],
+      ['set', 'roster', sid, { meetId, uid: row.uid, name, answers: sharedAnswers(meet, answers), createdAt: row.createdAt, updatedAt: now }]
+    ]);
+    return row;
+  },
+
+  async coordWithdraw({ id }) {
+    requireCoord(await me());
     await commit([['del', 'signups', id], ['del', 'roster', id]]);
     return true;
   },

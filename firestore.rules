@@ -19,15 +19,8 @@ service cloud.firestore {
       let m = get(/databases/$(db)/documents/meets/$(meetId)).data;
       return m.signupOpen == true && request.time < m.closesAt;
     }
-    function ownNew(id) {
-      return signedIn()
-        && request.resource.data.uid == request.auth.uid
-        && id == request.resource.data.meetId + '__' + request.auth.uid
-        && canSignUp(request.resource.data.meetId);
-    }
-    function ownOld() {
-      return signedIn() && resource.data.uid == request.auth.uid && canSignUp(resource.data.meetId);
-    }
+    // Your own entry: one you made (uid), or one a coordinator added under your email.
+    function owns(d) { return signedIn() && (d.uid == request.auth.uid || d.email == email()); }
 
     // Team-wide: meet list, coordinator names, team texts
     match /meets/{id} { allow read: if signedIn(); allow write: if isCoord(); }
@@ -38,20 +31,38 @@ service cloud.firestore {
     match /tasks/{id} { allow read, write: if isCoord(); }
     match /templates/{id} { allow read, write: if isCoord(); }
 
-    // Full signup (email, private answers): the person themselves and coordinators
+    // Full signup (email, private answers): the person themselves and coordinators.
+    // Coordinators can add, change or remove anyone's entry at any time.
     match /signups/{id} {
       // (resource == null: checking whether you've signed up yet, before you have)
-      allow read: if isCoord() || (signedIn() && (resource == null || resource.data.uid == request.auth.uid));
-      allow create, update: if isCoord() || (ownNew(id) && request.resource.data.email == email());
-      allow delete: if isCoord() || ownOld();
+      allow read: if isCoord() || (signedIn() && (resource == null || owns(resource.data)));
+      allow create: if isCoord() || (signedIn()
+        && id == request.resource.data.meetId + '__' + request.auth.uid
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.email == email()
+        && canSignUp(request.resource.data.meetId));
+      allow update: if isCoord() || (owns(resource.data)
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.email == email()
+        && request.resource.data.meetId == resource.data.meetId
+        && canSignUp(resource.data.meetId));
+      allow delete: if isCoord() || (owns(resource.data) && canSignUp(resource.data.meetId));
     }
 
-    // "Who's going": name and non-private answers, readable by the whole team
+    // "Who's going": name and non-private answers, readable by the whole team.
+    // Same id as the signup it copies; you may write it only alongside your own signup.
     match /roster/{id} {
       allow read: if signedIn();
-      allow create, update: if isCoord() || (ownNew(id)
-        && request.resource.data.keys().hasOnly(['meetId', 'uid', 'name', 'answers', 'createdAt', 'updatedAt']));
-      allow delete: if isCoord() || ownOld();
+      allow create, update: if isCoord() || (signedIn()
+        && getAfter(/databases/$(db)/documents/signups/$(id)).data.uid == request.auth.uid
+        && getAfter(/databases/$(db)/documents/signups/$(id)).data.email == email()
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.meetId == getAfter(/databases/$(db)/documents/signups/$(id)).data.meetId
+        && request.resource.data.keys().hasOnly(['meetId', 'uid', 'name', 'answers', 'createdAt', 'updatedAt'])
+        && canSignUp(request.resource.data.meetId));
+      allow delete: if isCoord() || (signedIn()
+        && owns(get(/databases/$(db)/documents/signups/$(id)).data)
+        && canSignUp(get(/databases/$(db)/documents/signups/$(id)).data.meetId));
     }
   }
 }

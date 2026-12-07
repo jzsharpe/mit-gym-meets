@@ -47,25 +47,26 @@ export function SeasonPage({ boot, reload, notify }) {
     ${adding ? html`<${AddMeet} reload=${reload} notify=${notify} onDone=${() => setAdding(false)} />` : null}
     <div class="cols">
       <section class="grow card flush">
-        <div class="tbl-wrap"><table>
-          <thead><tr><th>Date</th><th>Meet</th><th>Template</th><th>Signups</th><th>Checklist</th><th><span class="sr">Actions</span></th></tr></thead>
-          <tbody>${boot.meets.map((m) => {
-            const [d, t] = prog(m.id);
-            const [cls, label] = statusChip(m, boot.today);
-            return html`<tr>
-              <td style="white-space:nowrap" class="muted">${fmtRange(m.start, m.end)}</td>
-              <td><strong>${m.name}</strong><div class="small muted">${m.location || ''}</div></td>
-              <td><span class=${'chip ' + m.type}>${typeShort(m.type)}</span></td>
-              <td style="white-space:nowrap"><span class=${'chip ' + cls}>${label}</span><div class="small muted">${m.status === 'none' ? '' : (boot.counts[m.id] || 0) + ' signed up'}${m.deadline && m.status !== 'none' ? ' · due ' + fmtDate(m.deadline, false) : ''}</div></td>
-              <td style="white-space:nowrap"><span class="mini-bar"><div style=${'width:' + (t ? Math.round(100 * d / t) : 0) + '%'}></div></span> <span class="small muted">${d}/${t}</span></td>
-              <td><div class="row" style="gap:6px;flex-wrap:nowrap">
-                <a class="btn ghost sm" href=${'#/coord/meet/' + m.id}>Edit meet</a>
-                <a class="btn ghost sm" href=${'#/coord/meet/' + m.id + '/checklist'}>Checklist</a>
-                <button type="button" class="btn danger sm" onClick=${() => remove(m)} aria-label=${'Remove ' + m.name}>Remove</button>
-              </div></td>
-            </tr>`;
-          })}</tbody>
-        </table></div>
+        <div class="mlist">${boot.meets.map((m) => {
+          const [d, t] = prog(m.id);
+          const [cls, label] = statusChip(m, boot.today);
+          return html`<div class="mrow" key=${m.id}>
+            <div class="mdate muted">${fmtRange(m.start, m.end)}</div>
+            <div class="mmain">
+              <div class="row" style="gap:8px"><strong>${m.name}</strong><span class=${'chip ' + m.type}>${typeShort(m.type)}</span></div>
+              <div class="small muted">${m.location || ''}</div>
+              <div class="mmeta small">
+                <span><span class=${'chip ' + cls}>${label}</span>${m.status === 'none' ? '' : ' ' + (boot.counts[m.id] || 0) + ' signed up'}${m.deadline && m.status !== 'none' ? ' · due ' + fmtDate(m.deadline, false) : ''}</span>
+                <span class="muted" title="Checklist progress"><span class="mini-bar"><div style=${'width:' + (t ? Math.round(100 * d / t) : 0) + '%'}></div></span> ${d}/${t} tasks</span>
+              </div>
+            </div>
+            <div class="mact">
+              <a class="btn ghost sm" href=${'#/coord/meet/' + m.id}>Edit meet</a>
+              <a class="btn ghost sm" href=${'#/coord/meet/' + m.id + '/checklist'}>Checklist</a>
+              <button type="button" class="btn danger sm" onClick=${() => remove(m)} aria-label=${'Remove ' + m.name}>Remove</button>
+            </div>
+          </div>`;
+        })}</div>
       </section>
       <div class="side stack" style="gap:16px">
         <${RolesCard} boot=${boot} reload=${reload} notify=${notify} />
