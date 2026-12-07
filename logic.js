@@ -60,10 +60,10 @@ var ML = (function () {
     dob: { id: 'dob', type: 'date', label: 'Date of birth', required: true, private: true },
     phone: { id: 'phone', type: 'text', label: 'Phone number', required: true, private: true },
     genderFlight: { id: 'genderFlight', type: 'choice', label: 'Gender for flight (must match your ID)', required: true, private: true, options: ['Female', 'Male', 'X'] },
-    naigcName: { id: 'naigcName', type: 'text', label: 'Name for NAIGC registration, if different from your legal name' },
+    ucgName: { id: 'ucgName', type: 'text', label: 'Name for UCG registration, if different from your legal name' },
     studentStatus: { id: 'studentStatus', type: 'choice', label: 'Student status', required: true, options: ['Student', 'Non-student (alumni / staff)'],
       help: 'Grad students can choose either.' },
-    genderNaigc: { id: 'genderNaigc', type: 'choice', label: 'Gender for NAIGC', required: true, options: ['Female', 'Male', 'Other'], private: true },
+    genderUcg: { id: 'genderUcg', type: 'choice', label: 'Gender for UCG', required: true, options: ['Female', 'Male', 'Other'], private: true },
     comments: { id: 'comments', type: 'longtext', label: 'Comments or questions', private: true,
       help: 'Anything we should know about this meet?' }
   };
@@ -72,7 +72,7 @@ var ML = (function () {
 
   // Questions a coordinator can add from the form builder's library.
   var LIBRARY = ['compete', 'drive', 'attending', 'alum', 'gradYear', 'dinner', 'priority', 'participation', 'sessions', 'unavail',
-    'volunteer', 'volunteerJobs', 'legalName', 'dob', 'phone', 'genderFlight', 'naigcName', 'studentStatus', 'genderNaigc', 'comments'];
+    'volunteer', 'volunteerJobs', 'legalName', 'dob', 'phone', 'genderFlight', 'ucgName', 'studentStatus', 'genderUcg', 'comments'];
 
   // ---------- Templates: default questions + default checklist ----------
   // Task: [title, days before the meet, owner, note]
@@ -119,12 +119,12 @@ var ML = (function () {
       tasks: [
         ['Open signups for whole team — make volunteer expectations clear', 63, 'Meet coords', ''],
         ['Send meet details and session preference form to other teams', 63, 'Meet coords', ''],
-        ['Social media post and NAIGC repost', 63, 'Social chair', ''],
+        ['Social media post and UCG repost', 63, 'Social chair', ''],
         ['Poke people who haven’t filled out the form', 28, 'Meet coords', ''],
         ['Buy vault tape', 28, 'Treasurers', ''],
-        ['Judge info for NAIGC sanction', 21, 'Meet coords', ''],
+        ['Judge info for UCG sanction', 21, 'Meet coords', ''],
         ['Email judges (from template) — ask dietary preferences', 18, 'Meet coords', ''],
-        ['Update registration on NAIGC website', 18, 'Meet coords', ''],
+        ['Update registration on UCG website', 18, 'Meet coords', ''],
         ['Make dedicated Slack channel', 18, 'Meet coords', ''],
         ['Live stream plan', 14, 'Social chair', 'Skipped in 2026: unreliable, needs 4 volunteers'],
         ['Send judge info to treasurers for payment', 12, 'Meet coords', ''],
@@ -133,15 +133,15 @@ var ML = (function () {
         ['Print scorecards, lineups, judge cheat sheets', 2, 'Meet coords', '']
       ] },
     nationals: { name: 'Nationals', signup: true,
-      questions: ['legalName', 'dob', 'phone', 'genderFlight', 'naigcName', 'studentStatus', 'genderNaigc', 'compete', 'comments'],
+      questions: ['legalName', 'dob', 'phone', 'genderFlight', 'ucgName', 'studentStatus', 'genderUcg', 'compete', 'comments'],
       tasks: [
         ['Open signups and schedule reminder bumps', 95, 'Meet coords', ''],
         ['Talk to coaches about Nationals', 92, 'Meet coords', ''],
         ['Treasurers plan how flights get paid', 82, 'Treasurers', ''],
-        ['Weekly push for NAIGC memberships', 70, 'Meet coords', 'Send membership to cart instead of paying yourself'],
+        ['Weekly push for UCG memberships', 70, 'Meet coords', 'Send membership to cart instead of paying yourself'],
         ['Reach out to travel agent about flights', 64, 'Meet coords', ''],
         ['Organize purchasing of flights', 64, 'Treasurers', ''],
-        ['Update registration on the NAIGC website', 64, 'Meet coords', ''],
+        ['Update registration on the UCG website', 64, 'Meet coords', ''],
         ['Add competitors to a dedicated Slack channel', 64, 'Meet coords', ''],
         ['Book hotel rooms', 63, 'Meet coords', '']
       ] },
@@ -183,9 +183,9 @@ var ML = (function () {
     { name: 'Chalk It Up for Varsity', type: 'away', start: '2027-02-21', location: 'Northboro, MA', disciplines: ['WAG'], status: 'open', deadline: '2027-01-31',
       intro: 'WAG only, all levels.' },
     { name: 'Groovy UV', type: 'away', start: '2027-02-27', location: 'Green Mountain Training Center, VT', disciplines: ['WAG', 'MAG'], status: 'draft', deadline: '2027-02-06' },
-    { name: 'NAIGC Northeast Regionals', type: 'regionals', start: '2027-03-13', end: '2027-03-14', time: 'All day', location: 'Dupont Gym, MIT', disciplines: ['WAG', 'MAG'], status: 'open', deadline: '2027-02-20',
+    { name: 'UCG Northeast Regionals', type: 'regionals', start: '2027-03-13', end: '2027-03-14', time: 'All day', location: 'Dupont Gym, MIT', disciplines: ['WAG', 'MAG'], status: 'open', deadline: '2027-02-20',
       intro: "MIT is hosting! Everyone on the team fills this out, whether or not you compete — we need all hands to volunteer. If enough people sign up we can give people sessions off, so tell us every time you're free. Jobs include timing routines for judges, recording scores, checking in teams and selling tickets." },
-    { name: 'NAIGC Nationals', type: 'nationals', start: '2027-03-31', end: '2027-04-03', time: 'All day', location: 'Portland, OR', disciplines: ['WAG', 'MAG', 'T&T'], status: 'open', deadline: '2027-01-20', lateDeadline: '2027-02-05',
+    { name: 'UCG Nationals', type: 'nationals', start: '2027-03-31', end: '2027-04-03', time: 'All day', location: 'Portland, OR', disciplines: ['WAG', 'MAG', 'T&T'], status: 'open', deadline: '2027-01-20', lateDeadline: '2027-02-05',
       intro: 'Plan to travel the day before and come home the day after, and be free all day on both travel days. The team books flights and the hotel and covers about one meal a day. Cost, discounts and the late fee will be confirmed by the treasurers. If cost is a burden, talk to the treasurers.' },
     { name: 'Masters Individual Cup (age 30+)', type: 'volunteer', start: '2027-05-02', time: 'All day', location: 'Dupont Gym, MIT', disciplines: [], status: 'draft', deadline: '2027-04-18',
       intro: 'MIT hosts this meet for gymnasts 30 and over. We need team volunteers to run it.' }
@@ -194,7 +194,7 @@ var ML = (function () {
     ['Share this signup site with the team', '2026-12-15', 'Meet coords', ''],
     ['Schedule signup reminders', '2026-12-15', 'Meet coords', ''],
     ['Create Engage tickets to pay for uniforms', '2026-12-01', 'Treasurers', 'Pay before receiving uniform'],
-    ['Message team to register for NAIGC accounts, bump weekly', '2027-01-08', 'Meet coords', 'Send membership to cart instead of paying yourself'],
+    ['Message team to register for UCG accounts, bump weekly', '2027-01-08', 'Meet coords', 'Send membership to cart instead of paying yourself'],
     ['Put meet calendar in gym with QR codes to the signup site', '2027-01-15', 'Meet coords', '']
   ];
   var SEED_ROLES = [

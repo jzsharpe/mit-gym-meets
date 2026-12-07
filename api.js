@@ -7,7 +7,7 @@ const CFG = window.MEET_CONFIG || {};
 export const DEMO = !CFG.APPS_SCRIPT_URL;
 
 // ---------------- Demo backend ----------------
-const DB_KEY = 'mgm-demo-db-v1';
+const DB_KEY = 'mgm-demo-db-v2';
 const USER_KEY = 'mgm-demo-user';
 
 function loadDemoDb() {
