@@ -20,6 +20,8 @@ var PROJECT_ID = 'mit-gym-meets-b0dc8';
 var SITE_URL = 'https://jzsharpe.github.io/mit-gym-meets/';
 var DEFAULT_EXEC_EMAIL = 'gymnastics-officers@mit.edu';
 var DAYS_AHEAD = 7;
+// Shown as the sender's name; replies go to the exec list.
+var SENDER_NAME = 'MIT Gymnastics Exec';
 
 // ---------------- Apps Script entry points ----------------
 
@@ -29,7 +31,7 @@ function sendWeeklyDigest() {
   if (!(data.settings.digest && data.settings.digest.on)) { console.log('Weekly task emails are switched off on the site.'); return; }
   var mails = buildDigests(data, todayStr(), SITE_URL);
   mails.forEach(function (m) {
-    MailApp.sendEmail({ to: m.to.join(','), subject: m.subject, htmlBody: m.html, body: m.text, name: 'MIT Gymnastics meets' });
+    MailApp.sendEmail({ to: m.to.join(','), subject: m.subject, htmlBody: m.html, body: m.text, name: SENDER_NAME, replyTo: m.replyTo });
   });
   console.log('Sent ' + mails.length + ' digest(s): ' + mails.map(function (m) { return m.to.join(', '); }).join(' | '));
 }
@@ -41,7 +43,7 @@ function sendSampleToMe() {
   var mails = buildDigests(loadData(), todayStr(), SITE_URL);
   if (!mails.length) { console.log('Nothing overdue or due in the next week, so no emails would go out.'); return; }
   mails.forEach(function (m) {
-    MailApp.sendEmail({ to: me, subject: '[Sample for ' + m.to.join(', ') + '] ' + m.subject, htmlBody: m.html, body: m.text, name: 'MIT Gymnastics meets' });
+    MailApp.sendEmail({ to: me, subject: '[Sample for ' + m.to.join(', ') + '] ' + m.subject, htmlBody: m.html, body: m.text, name: SENDER_NAME, replyTo: m.replyTo });
   });
   console.log('Sent ' + mails.length + ' sample(s) to ' + me);
 }
@@ -181,12 +183,12 @@ function buildDigests(data, today, siteUrl) {
     var p = people[email];
     var mine = due.filter(function (x) { return p.owners[x.t.owner] || (p.coord && !owned[x.t.owner]); });
     if (!mine.length) return;
-    mails.push(renderDigest([email], mine, today, siteUrl, Object.keys(p.owners)));
+    mails.push(renderDigest([email], mine, today, siteUrl, Object.keys(p.owners), execEmail));
   });
   return mails;
 }
 
-function renderDigest(to, items, today, siteUrl, owners) {
+function renderDigest(to, items, today, siteUrl, owners, replyTo) {
   var overdue = items.filter(function (x) { return x.due < today; });
   var soon = items.filter(function (x) { return x.due >= today; });
   var subject = 'Meet tasks: ' + [overdue.length ? overdue.length + ' overdue' : '', soon.length ? soon.length + ' due this week' : '']
@@ -229,7 +231,7 @@ function renderDigest(to, items, today, siteUrl, owners) {
   html += '<p style="color:#6b6760;font-size:12px;margin-top:24px">Mark tasks done on the checklist and they drop off next week’s email. ' +
     'Coordinators can switch these emails off at <a href="' + esc(siteUrl + '#/coord') + '" style="color:#a31f34">Coordinator → Season</a>.</p></div>';
   text += '\nMark tasks done on the checklist and they drop off next week\'s email.\n';
-  return { to: to, subject: subject, html: html, text: text };
+  return { to: to, subject: subject, html: html, text: text, replyTo: replyTo };
 }
 
 // Group by meet; meets with the earliest due task first, earliest tasks first within a meet.
